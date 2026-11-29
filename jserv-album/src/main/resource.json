@@ -3,12 +3,12 @@
   "files": {
     "synode": "bin/jserv-album-0.8.3.jar",
     "html-web": "bin/html-web-0.2.3.jar",
-    "synode.py": "bin/synode_py3-0.8.5-py3-none-any.whl"},
+    "synode.py": "bin/synode_py3-0.8.6-py3-none-any.whl"},
   "versions": {
     "jar_ver": "0.8.3",
-    "web_ver": "0.4.6",
+    "web_ver": "0.4.7",
     "html_srver": "0.2.3",
-    "synodepy3": "0.8.5"},
+    "synodepy3": "0.8.6"},
   "upgrade_from": {"min": "0.8.0"},
   "upgrader": {"min": "0.8.2"},
   "config_picks": {
