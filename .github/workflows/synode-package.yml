@@ -9,7 +9,8 @@
 # 3. npm: semantic-doc/src and album-web; then the @anclient/* sources are copied over the copies
 #    npm installed (diff-anclient.py "s a"), as install-maven-local's validate() checks them
 #    (diff-anclient.py --check).
-# 4. invoke install-maven-local --ci-test: the jars from the sources, not signed.
+# 4. invoke install-maven-local --ci-test: the jars from the sources, not signed; first ojdbc14.jar
+#    (semantic.DA's provided dependency, not in Maven Central), from Acadynamo/Resources-release depending-jars.
 # 5. The resources not in the sources: an Android SDK settings file and a test keystore (the apk,
 #    release, signed with a throwaway key); on Windows, the JRE and exiftool zips tasks.py packs, and the
 #    desktop, not built (no CMake): a placeholder album_gui.exe, and a qt-build/CMakeCache.txt pointing
@@ -152,6 +153,19 @@ jobs:
            python diff-anclient.py --check)
 
       # ---- 4. Maven (install-maven-local) ----
+      # semantic.DA's provided dependency com.oracle:ojdbc14:12.1.0.1 is not in Maven Central (the Oracle
+      # licence): installed from the release depending-jars of the private Acadynamo/Resources-release,
+      # read with the central's token (secrets: inherit, synode-lifespan.yml)
+      - name: ojdbc14.jar (Acadynamo/Resources-release depending-jars)
+        env:
+          GH_TOKEN: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::no secret REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN (read access to Acadynamo/Resources-release)"; exit 1; }
+          d=$( [ "$OS" = windows ] && cygpath -m "$RUNNER_TEMP" || echo "$RUNNER_TEMP" )/depending-jars
+          gh release download depending-jars -R Acadynamo/Resources-release -p ojdbc14.jar -D $d --clobber
+          mvn -q install:install-file -Dfile=$d/ojdbc14.jar \
+              -DgroupId=com.oracle -DartifactId=ojdbc14 -Dversion=12.1.0.1 -Dpackaging=jar
+
       - name: invoke install-maven-local
         working-directory: github/semantic-jserv/jserv-album
         run: invoke install-maven-local --deploy=$DEPLOY --ci-test     # mvn install -Dgpg.skip=true
