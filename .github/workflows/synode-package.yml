@@ -195,14 +195,17 @@ jobs:
 
       - name: Windows, the JRE, exiftool and the desktop placeholder
         if: inputs.os == 'windows'
+        env:
+          RR_TOKEN: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}   # Acadynamo/Resources-release
         run: |
           jre=$SRC/semantic-jserv/jserv-album/$(jq -r .jre_release $DEPLOY)
           mkdir -p "$(dirname $jre)"
           curl -fsSL -o "$jre" \
             "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/$(basename $jre)"
-          # tasks.py package(): bin/exiftool.zip <- ./task-res-exiftool-13.21_64.zip (https://exiftool.org)
-          curl -fsSL -o $SRC/semantic-jserv/jserv-album/task-res-exiftool-13.21_64.zip \
-            "https://sourceforge.net/projects/exiftool/files/exiftool-13.21_64.zip/download"
+          # tasks.py package(): bin/exiftool.zip <- ./task-res-exiftool-13.21_64.zip (https://exiftool.org);
+          # SourceForge keeps only the latest versions, so the pinned one is kept in Acadynamo/Resources-release
+          GH_TOKEN=$RR_TOKEN gh release download depending-jars -R Acadynamo/Resources-release \
+            -p exiftool-13.21_64.zip -O $SRC/semantic-jserv/jserv-album/task-res-exiftool-13.21_64.zip --clobber
           # the desktop is not built: shallow-pack skips the build when the exe exists, and still writes
           # the settings and the shortcut scripts; Anclient's tasks.py checks anson.cmake / anclient.cmake
           # at import, from qt-build/CMakeCache.txt: FetchContent's own override of the sources

@@ -54,7 +54,7 @@
     "domain"        : "",
     "dom_nodes"     : 3,
     "admin"         : "admin",
-    "domain_token"  : "123456",
+    "domain_token"  : "ci-test-0.8",
     "lang"          : "en",
     "langs"         : {"en": {}},
     "root_key"      : "ci-test-rootkey0"

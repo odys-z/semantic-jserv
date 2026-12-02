@@ -195,6 +195,11 @@ def config_market():
                    f"({taskcfg.deploy.centralUid}) must both be 'admin'. See ../issues/central-uid-synode-login.md")
         sys.exit(-1)
 
+    # the packaged default the installers offer (synode-cli, setup-gui), which they refuse if not 8 ~ 16 long
+    # (synodepy3 prompt.py DomainTokenValidator)
+    if not 8 <= LangExt.len(taskcfg.deploy.domain_token) <= 16:
+        sys.exit(f'deploy.domain_token must be 8 ~ 16 chars long, as the installers require: {taskcfg.deploy.domain_token!r}')
+
     synode_py = Path(taskcfg.git_prj('synode.py'))
 
     synode_ui = cast(UIResources, Anson.from_file(synode_py / 'src' / 'synodepy3' / 'synode.github.json'))
