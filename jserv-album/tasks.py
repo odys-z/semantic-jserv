@@ -176,6 +176,21 @@ def create_volume(c: Context):
                 vf.close()
 
 
+def exiftool_win_zip() -> str:
+    '''
+    The newest ./task-res-exiftool-<ver>_64.zip in jserv-album, packed as bin/exiftool.zip (Windows).
+    Any version: synodepy3 prerequisites.install_exiftool_win() takes the zip's exiftool*.exe and exiftool_files.
+    '''
+    def ver(z: str):
+        m = re.match(r'task-res-exiftool-(\d+)\.(\d+)_64\.zip$', os.path.basename(z))
+        return (int(m.group(1)), int(m.group(2))) if m else (-1, -1)
+
+    zips = sorted((str(p) for p in Path('.').glob('task-res-exiftool-*_64.zip')), key=ver)
+    if not zips or ver(zips[-1])[0] < 0:
+        sys.exit('No ./task-res-exiftool-<ver>_64.zip in jserv-album (Windows 64-bit zip from https://exiftool.org).')
+    return f'./{zips[-1]}'
+
+
 def config_market():
     '''
     DEV-OPS: the market info synode.py3 and the package carry, made only here, by the main tasks, of the
@@ -852,7 +867,7 @@ def package(c: Context, deploy: str = 'tasks.json'):
     }
 
     if os.name == 'nt': resources.update({
-        'bin/exiftool.zip': './task-res-exiftool-13.21_64.zip', # https://exiftool.org/index.html
+        'bin/exiftool.zip': exiftool_win_zip(), # https://exiftool.org/index.html
         temp_jre_path: taskcfg.check_local_resource(taskcfg.jre_release),
         'desktop': f'{os.path.join(desktop, taskcfg.desktop_dist_dir, "*")}',
         # one-dir bundle, synode.py/synode-setup.spec; the exes must stay next to _internal/

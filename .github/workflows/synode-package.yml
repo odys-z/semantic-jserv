@@ -195,17 +195,18 @@ jobs:
 
       - name: Windows, the JRE, exiftool and the desktop placeholder
         if: inputs.os == 'windows'
-        env:
-          RR_TOKEN: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}   # Acadynamo/Resources-release
         run: |
           jre=$SRC/semantic-jserv/jserv-album/$(jq -r .jre_release $DEPLOY)
           mkdir -p "$(dirname $jre)"
           curl -fsSL -o "$jre" \
             "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/$(basename $jre)"
-          # tasks.py package(): bin/exiftool.zip <- ./task-res-exiftool-13.21_64.zip (https://exiftool.org);
-          # SourceForge keeps only the latest versions, so the pinned one is kept in Acadynamo/Resources-release
-          GH_TOKEN=$RR_TOKEN gh release download depending-jars -R Acadynamo/Resources-release \
-            -p exiftool-13.21_64.zip -O $SRC/semantic-jserv/jserv-album/task-res-exiftool-13.21_64.zip --clobber
+          # tasks.py package(): bin/exiftool.zip <- the newest ./task-res-exiftool-<ver>_64.zip. SourceForge
+          # keeps only the recent versions, so the test takes the current one (https://exiftool.org/ver.txt)
+          exif=$(curl -fsSL https://exiftool.org/ver.txt | tr -d '[:space:]')
+          [[ $exif =~ ^[0-9]+\.[0-9]+$ ]] || { echo "::error::exiftool.org/ver.txt: not a version: '$exif'"; exit 1; }
+          curl -fsSL -o $SRC/semantic-jserv/jserv-album/task-res-exiftool-${exif}_64.zip \
+            "https://sourceforge.net/projects/exiftool/files/exiftool-${exif}_64.zip/download"
+          echo "exiftool $exif" >> $GITHUB_STEP_SUMMARY
           # the desktop is not built: shallow-pack skips the build when the exe exists, and still writes
           # the settings and the shortcut scripts; Anclient's tasks.py checks anson.cmake / anclient.cmake
           # at import, from qt-build/CMakeCache.txt: FetchContent's own override of the sources
@@ -214,7 +215,7 @@ jobs:
           printf '%s\n' "# synode-package.yml: no CMake build, FetchContent sources for tasks.py's check" \
                  "FETCHCONTENT_SOURCE_DIR_ANSON.CMAKE:PATH=$SRC/anson.cmake" \
                  "FETCHCONTENT_SOURCE_DIR_ANCLIENT.CMAKE:PATH=$SRC/anclient.cmake" > $slint/qt-build/CMakeCache.txt
-          ls -l "$jre" $SRC/semantic-jserv/jserv-album/task-res-exiftool-13.21_64.zip $slint/qt-build/dist
+          ls -l "$jre" $SRC/semantic-jserv/jserv-album/task-res-exiftool-*_64.zip $slint/qt-build/dist
 
       # ---- 6. build, package ----
       # The test package's html-web loads no dynaResource handler: the release default (e.g. doctree.jserv's
