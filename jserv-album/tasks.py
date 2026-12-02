@@ -5,6 +5,7 @@ from typing import cast
 from pathlib import Path
 from invoke import task, Context
 import os
+import re
 
 # PyInsertall uses what ever packages in the user's venv, not isolated one like the build module.
 from anson.io.odysz.common import requir_pkg, mvn  # mvn: anson.py3 0.6.9+
@@ -200,6 +201,37 @@ def updateApkRes():
     return None
 
 
+def config_private_files():
+    '''
+    [Temp solution: Violate dev-op] Create missing file for ci-test as some files can have sensitive info.
+    '''
+    jserv = f'http://127.0.0.1:{taskcfg.deploy.jserv_port}/jserv-album'
+    landing = f'http://127.0.0.1:{taskcfg.deploy.web_port}'
+
+    web_dist = Path(taskcfg.git_prj('album-web')) / pkg_web_dist
+    host_json = web_dist / taskcfg.host_json
+    if not host_json.exists():
+        import json
+        with open(web_dist / 'github.json', encoding='utf-8') as f:
+            github = json.load(f)  # plain json, no type: the web app reads it, as host.json, by its keys
+        hosts = ExternalHosts()
+        for k, v in github.items():
+            setattr(hosts, k, v)
+        hosts.host = jserv
+        host_json.parent.mkdir(parents=True, exist_ok=True)
+        hosts.toFile(host_json)
+        print(f'Created {host_json} of github.json, host {jserv}')
+
+    android = Path(taskcfg.git_prj('album-android')) / 'app'
+    product_xml = android / 'src' / 'main' / 'res' / 'values' / 'product.xml'
+    if not product_xml.exists():
+        xml = (android / 'product.github.xml').read_text(encoding='utf-8')
+        xml = re.sub(r'http://127\.0\.0\.1:\d+/jserv-album', jserv, xml)
+        xml = re.sub(r'(name="product_landing"[^>]*>)[^<]*', rf'\g<1>{landing}', xml)
+        product_xml.write_text(xml, encoding='utf-8')
+        print(f'Created {product_xml} of product.github.xml, jserv {jserv}, landing {landing}')
+
+
 @task
 def config(c: Context, deploy: str = 'tasks.json'):
     validate(c, deploy)
@@ -243,6 +275,10 @@ def config(c: Context, deploy: str = 'tasks.json'):
     synode_settings.rootkey = ''
     synode_settings.installkey = taskcfg.deploy.root_key
     synode_settings.toFile(Path(taskcfg.web_inf_dir) / 'settings.json')
+
+    # files of the clients not committed (market info), made of their committed templates if missing
+    # (e.g. in the CI), with this deploy config's ports; a machine's own files are kept
+    config_private_files()
 
     # ipc-agent.jar
     version_file = 'pom.xml'
