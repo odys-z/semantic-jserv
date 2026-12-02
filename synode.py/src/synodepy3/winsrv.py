@@ -36,7 +36,7 @@ def uninstall_wsrv_byname(srvname: str = None):
         srvname = InstallerCli().load_settings().envars[winsrv_synode]
     cmd = f'{install_jserv_w_bat} uninstall {srvname}'
     print(cmd)
-    ctx.run(cmd)
+    ctx.run(cmd, in_stream=False)
 
 
 def is_winadmin() -> bool:
@@ -137,7 +137,7 @@ def install_winsrvs(cli: InstallerCli, log: str = 'winsrv-install.log',
     if is_winadmin():
         for bat, name in old:
             try:
-                Context().run(f'{bat} uninstall {name}')
+                Context().run(f'{bat} uninstall {name}', in_stream=False)
             except UnexpectedExit as e:
                 print(f'Error uninstalling {name}: {e}', file=sys.stderr)
         for inst, name in ((install_wsrv_byname, srvname), (install_htmlsrv, websrvname)):
@@ -166,7 +166,7 @@ def install_wsrv_byname(srvname: str):
     ctx = Context()
     cmd = f'{install_jserv_w_bat} install {srvname}'
     print(cmd)
-    ctx.run(cmd)
+    ctx.run(cmd, in_stream=False)
     return srvname
 
 
@@ -174,7 +174,7 @@ def install_htmlsrv(srvname: str):
     ctx = Context()
     cmd = f'{install_html_w_bat} install {srvname}'
     print(cmd)
-    ctx.run(cmd)
+    ctx.run(cmd, in_stream=False)
     return srvname
 
 
@@ -182,14 +182,14 @@ def stop_wsrv_byname(srvname: str):
     ctx = Context()
     cmd = f'{stop_w_bat} {winsrv_proc_exe} {srvname}'
     print(cmd)
-    ctx.run(cmd)
+    ctx.run(cmd, in_stream=False)
 
 
 def restart_wsrv_byname(srvname: str):
     ctx = Context()
     cmd = f'{restart_w_bat} {winsrv_proc_exe} {srvname}'
     print(cmd)
-    ctx.run(cmd)
+    ctx.run(cmd, in_stream=False)
 
 
 def winsrv_state(srvname: str) -> Optional[str]:
@@ -241,7 +241,7 @@ def run_winsrv_bat(bat: str, names: list, log: str) -> bool:
             cmd = f'{bat} {winsrv_proc_exe} {s}'
             print(cmd)
             try:
-                Context().run(cmd)
+                Context().run(cmd, in_stream=False)
             except UnexpectedExit as e:
                 print(f'Error: {cmd}: exit code {e.result.exited}', file=sys.stderr)
         return True

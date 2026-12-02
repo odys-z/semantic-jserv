@@ -12,6 +12,11 @@ Answer file, one answer per line, in the order the prompts appear:
     <clear>${CENTRAL_URL}   # replace the pre-filled default (sends Ctrl-U first)
     <key>y                  # a key without Enter, e.g. a prompt_toolkit confirm() (y/n), which
                             # takes the key itself: an Enter after it would answer the next prompt
+    <after:Start .* now[?]|Return to quit>2
+                            # --console: typed only after the output since the previous answer
+                            # matches the regex (no '>' in it), e.g. a prompt that follows a long
+                            # silent step (services starting), which --settle alone takes for a prompt;
+                            # before <key> or <clear>, if any
     zsu                     # plain text; a ' #' starts a trailing comment
 
     ${NAME} is taken from the environment; a missing variable is an error.
@@ -26,7 +31,7 @@ console itself (CONIN$), so the command runs in a pseudo console (ConPTY, packag
 and the answers are typed into it, one at a time (on POSIX, --console uses a pty, package
 ptyprocess, e.g. for trying the answers):
 - each answer waits for the command's output to settle (--settle seconds without output), so
-  that it's typed into its own prompt;
+  that it's typed into its own prompt; with <after:REGEX>, also for its prompt's text;
 - the text and its Enter are sent separately: prompt_toolkit on Windows takes text and Enter
   read together as a paste, and inserts the Enter instead of accepting the input.
 
@@ -46,6 +51,7 @@ import time
 CTRL_U = '\x15'
 ENTER = '\r'
 KEY = '\x00'          # marks an answer typed without Enter (<key>)
+AFTER = '\x01'        # AFTER regex AFTER answer: typed after the regex matches the output (<after:...>)
 _var = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)\}')
 _secret_name = re.compile(r'(TOKEN|PSWD|PASSWORD|SECRET)', re.I)
 _ansi = re.compile(r'\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[@-Z\\-_])')
@@ -74,6 +80,13 @@ def parse(path: str):
                     secrets.add(v)
                 return v
 
+            after = re.match(r'<after:([^>]+)>', value)
+            if after:
+                value = value[after.end():]
+                try:
+                    re.compile(after.group(1))
+                except re.error as e:
+                    sys.exit(f'{path}:{no}: <after:...> is not a regex: {e}')
             key = value.startswith('<key>')
             if key:
                 value = value[len('<key>'):]
@@ -85,12 +98,26 @@ def parse(path: str):
             if value == '<enter>':
                 value = ''
             value = _var.sub(expand, value)
-            answers.append((KEY if key else CTRL_U if clear else '') + value)
+            answers.append((f'{AFTER}{after.group(1)}{AFTER}' if after else '')
+                           + (KEY if key else CTRL_U if clear else '') + value)
     return answers, secrets
 
 
+def split_after(answer: str):
+    """
+    :return: (regex or None, the answer without its <after:...>)
+    """
+    if answer.startswith(AFTER):
+        regex, rest = answer[1:].split(AFTER, 1)
+        return regex, rest
+    return None, answer
+
+
 def show(answer: str, secrets: set) -> str:
+    regex, answer = split_after(answer)
     s = answer.replace(CTRL_U, '<clear>').replace(KEY, '<key>') or '<enter>'
+    if regex:
+        s = f'<after:{regex}>{s}'
     for v in secrets:
         s = s.replace(v, '***')
     return s
@@ -106,11 +133,16 @@ class Output:
         self.strip_ansi = strip_ansi
         self.last = time.monotonic()   # time of the last output
         self.count = 0                 # number of outputs so far
+        self.recent = ''               # the output since mark(), without ANSI codes, for <after:...>
+
+    def mark(self):
+        self.recent = ''
 
     def write(self, text: str):
         # counted first: the output arrived, whatever happens to its echo
         self.last = time.monotonic()
         self.count += 1
+        self.recent = (self.recent + _ansi.sub('', text))[-200000:]
         if self.strip_ansi:
             text = _ansi.sub('', text)
         for v in self.secrets:
@@ -142,8 +174,9 @@ def run_pipe(command, cwd, answers, out: Output, timeout: int) -> int:
 
     try:
         # all at once: prompt_toolkit keeps type-ahead for the later prompts
+        plain = [split_after(ans)[1] for ans in answers]   # all at once: <after:...> doesn't apply
         p.stdin.write(''.join(ans[1:] if ans.startswith(KEY) else ans + ENTER
-                              for ans in answers).encode('utf-8'))
+                              for ans in plain).encode('utf-8'))
         p.stdin.close()
     except BrokenPipeError:
         pass  # the command quit before reading everything; its exit status tells why
@@ -189,24 +222,31 @@ def run_console(command, cwd, answers, out: Output, timeout: int, settle: float,
 
     deadline = time.monotonic() + timeout
 
-    def wait_prompt(since: int) -> bool:
+    def wait_prompt(since: int, after: str = None) -> bool:
         """
-        Wait for new output after the previous answer, then for no output for `settle` seconds.
+        Wait for new output after the previous answer, then for no output for `settle` seconds;
+        with after (<after:REGEX>), also for the output since the previous answer to match it.
         :return: False if the command has quit or the time is up
         """
+        rx = re.compile(after) if after else None
         while time.monotonic() < deadline and p.isalive():
-            if out.count > since and time.monotonic() - out.last >= settle:
+            if out.count > since and time.monotonic() - out.last >= settle \
+                    and (rx is None or rx.search(out.recent)):
                 return True
             time.sleep(0.1)
         return False
 
     since = 0
     for i, ans in enumerate(answers, 1):
-        if not wait_prompt(since):
-            print(f'\n[feed_answers] the command quit or timed out before answer {i}', file=sys.stderr)
+        after, typed = split_after(ans)
+        if not wait_prompt(since, after):
+            print(f'\n[feed_answers] the command quit or timed out before answer {i}'
+                  + (f' (waiting for /{after}/)' if after else ''), file=sys.stderr)
             break
         print(f'\n[feed_answers] typing {i}: {show(ans, secrets)}', flush=True)
         since = out.count
+        out.mark()
+        ans = typed
         if ans.startswith(KEY):
             p.write(ans[1:])
             continue
