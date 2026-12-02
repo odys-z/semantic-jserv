@@ -326,9 +326,11 @@ def install_maven_local(c: Context, deploy: str='tasks.closed-test.json', gpg: s
     :param gpg: gpg-passphrase
     :param ci_test: for the CI tests, inv install-maven-local --ci-test (synode-package.yml):
                     mvn with -Dgpg.skip=true, the jars are not signed and no gpg-passphrase is needed;
-                    the registry central (registry-central) is not built: the tests run the central of
-                    a fixed release; registry-jclient is, docsync.jserv needs synodict.jclient, which is
-                    not published (Maven Central has none)
+                    the registry (registry-jclient, registry-central) is built from the sources, as
+                    neither is published (Maven Central has none): docsync.jserv needs synodict.jclient,
+                    jserv-album's tests synodict.central. Without --ci-test, the central is not built: a
+                    developer machine has a central of its own (its jar in ~/.m2, from building
+                    Semantic-Network), and the closed tests still run the central of a fixed release
     :return: None
     '''
 
@@ -346,7 +348,7 @@ def install_maven_local(c: Context, deploy: str='tasks.closed-test.json', gpg: s
         taskcfg.git_prj('jserv-album-lib'),
         taskcfg.git_prj('anclient.jserv'),
         taskcfg.git_prj('registry-jclient'),
-        *([] if ci_test else [taskcfg.git_prj('registry-central')]),
+        *([taskcfg.git_prj('registry-central')] if ci_test else []),
         taskcfg.git_prj('docsync.jserv'),
         taskcfg.git_prj('doctree.jserv'),
         taskcfg.git_prj('album-android', 'albumtier'),

@@ -70,9 +70,9 @@ jobs:
         with: {repository: odys-z/html-service, path: github/html-service}
       - uses: actions/checkout@v7
         with: {repository: odys-z/JRE-Mirror, path: github/JRE-Mirror}
-      # private: registry-jclient (synodict.jclient, docsync.jserv's dependency, not in Maven Central);
-      # its central is not built (install-maven-local --ci-test): the closed tests run the central of a
-      # fixed release (start-central, alpha-central-0.1.8)
+      # private: registry-jclient and registry-central, built by install-maven-local --ci-test
+      # (synodict.jclient, docsync.jserv's dependency; synodict.central, jserv-album's test dependency;
+      # neither in Maven Central); the closed tests still run the central of a fixed release (start-central)
       - uses: actions/checkout@v7
         with:
           repository: Acadynamo/Semantic-Network
