@@ -855,7 +855,6 @@ def package(c: Context, deploy: str = 'tasks.json'):
 
         manifest.file('synode.py'): f'{synode_py}/dist/{taskcfg.synodepy3_whl()}',
         "registry": f"{synode_py}/registry/*",
-        'winsrv': f'{synode_py}/winsrv/*',
         "res": f"{synode_py}/src/synodepy3/res/*",
 
         pkg_web_dist: f'{taskcfg.git_prj("album-web")}/{pkg_web_dist}/*',
@@ -866,7 +865,23 @@ def package(c: Context, deploy: str = 'tasks.json'):
         'README.md': readme_md,
     }
 
+    if os.name == 'nt':
+        # Apache Commons Daemon's Procrun, renamed, which the bats and synodepy3 winsrv.py run: not committed
+        # (*.exe), so a checkout has to get them; 1.2.4 so far: amd64/prunsrv.exe, prunmgr.exe
+        procrun = [Path(synode_py) / 'winsrv' / e for e in ('portfolio-ia64.exe', 'portfolio-mgr.exe')]
+        if missing := [str(e) for e in procrun if not e.is_file()]:
+            sys.exit(f'Missing Procrun in synode.py/winsrv, the Windows services can\'t be installed without: {missing}\n'
+                     'From https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.2.4-bin-windows.zip:\n'
+                     'amd64/prunsrv.exe -> portfolio-ia64.exe, prunmgr.exe -> portfolio-mgr.exe')
+
     if os.name == 'nt': resources.update({
+        # the Windows services' bats and Procrun (synodepy3 winsrv.py), Windows packages only: on Linux the
+        # systemd units are generated at install (synodepy3 linunits.py)
+        'winsrv': f'{synode_py}/winsrv/*',
+        # called by winsrv/install-jserv-w.bat and install-html-w.bat; html-service's own, not committed in
+        # synode.py/winsrv (once links made with mklink, which a checkout doesn't have)
+        **{f'winsrv/{b}': os.path.join(taskcfg.git_prj('html-service'), 'src', 'test', b)
+           for b in ('install-html-srv.bat', 'uninstall-html-srv.bat')},
         'bin/exiftool.zip': exiftool_win_zip(), # https://exiftool.org/index.html
         temp_jre_path: taskcfg.check_local_resource(taskcfg.jre_release),
         'desktop': f'{os.path.join(desktop, taskcfg.desktop_dist_dir, "*")}',
@@ -900,7 +915,9 @@ def package(c: Context, deploy: str = 'tasks.json'):
     # DEV-OPS: web-dist/private/: a machine's own files (host.json, of the synode that runs there), never packed: the
     # package holds no market's or machine's information; the synode writes host.json at its start
     # (io.oz.syntier.serv.WebsrvLocalExposer)
-    excludes = ['*.log', 'report.html', '*.github.json', '.gitignore', f'{pkg_web_dist}/private/*', *gz_only()]
+    excludes = ['*.log', 'report.html', '*.github.json', '.gitignore', f'{pkg_web_dist}/private/*', *gz_only(),
+                # packed from html-service (resources above), not by winsrv/*, where old mklink links may still be
+                'winsrv/install-html-srv.bat', 'winsrv/uninstall-html-srv.bat']
 
     try:
         print('------------ package resources --------------')

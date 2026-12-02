@@ -14,7 +14,8 @@
 # 5. The resources not in the sources: an Android SDK settings file and a test keystore (the apk,
 #    release, signed with a throwaway key); on Windows, the JRE and exiftool zips tasks.py packs, and the
 #    desktop, not built (no CMake): a placeholder album_gui.exe, and a qt-build/CMakeCache.txt pointing
-#    FetchContent to checkouts of anson.cmake and anclient.cmake, which Anclient's tasks.py checks.
+#    FetchContent to checkouts of anson.cmake and anclient.cmake, which Anclient's tasks.py checks;
+#    and Commons Daemon's Procrun in synode.py/winsrv (not committed).
 # 6. The test central started (start-central), as invoke build registers the org in its central;
 #    invoke build, invoke package (version 0.8.4 of tasks.ci.json). Before anything is built, the
 #    versions tasks.ci.json pins must be their sources' (.github/package/source-versions.json).
@@ -225,6 +226,29 @@ jobs:
                  "FETCHCONTENT_SOURCE_DIR_ANSON.CMAKE:PATH=$SRC/anson.cmake" \
                  "FETCHCONTENT_SOURCE_DIR_ANCLIENT.CMAKE:PATH=$SRC/anclient.cmake" > $slint/qt-build/CMakeCache.txt
           ls -l "$jre" $SRC/semantic-jserv/jserv-album/task-res-exiftool-*_64.zip $slint/qt-build/dist
+
+      # tasks.py package() stops without Apache Commons Daemon's Procrun in synode.py/winsrv, renamed (not
+      # committed, *.exe); 1.2.4, as packed so far: amd64/prunsrv.exe -> portfolio-ia64.exe, prunmgr.exe ->
+      # portfolio-mgr.exe. The service bats it calls, tasks.py packs from html-service's checkout.
+      - name: Windows, Procrun
+        if: inputs.os == 'windows'
+        env:
+          PROCRUN: '1.2.4'
+          # of the legacy package's exes (Resources-release ci-test-legacy-0.8.0, synode 0.8.0)
+          SHA_SRV: 00de4bfa7923662b2dde23b77fa0881c27948c8b85899ed2a1e94a3ff2cad865
+          SHA_MGR: 991112f4b094419b74f08c38b16d3ebace542ae488e818e78e271286692ae569
+        run: |
+          winsrv=$SRC/semantic-jserv/synode.py/winsrv
+          d=$(cygpath -m "$RUNNER_TEMP")/procrun && mkdir -p $d     # D:/a/_temp: no '\' for find
+          curl -fsSL -o $d/procrun.zip \
+            "https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-${PROCRUN}-bin-windows.zip"
+          7z x -y -bd $d/procrun.zip -o$d > /dev/null
+          srv=$(find $d -path '*amd64/prunsrv.exe' | head -1); mgr=$(find $d -maxdepth 2 -name prunmgr.exe | head -1)
+          [ -f "$srv" ] && [ -f "$mgr" ] || { find $d | head -30; echo "::error::no amd64/prunsrv.exe, prunmgr.exe in Commons Daemon $PROCRUN"; exit 1; }
+          cp "$srv" $winsrv/portfolio-ia64.exe && cp "$mgr" $winsrv/portfolio-mgr.exe
+          echo "$SHA_SRV  $winsrv/portfolio-ia64.exe" | sha256sum -c - && echo "$SHA_MGR  $winsrv/portfolio-mgr.exe" | sha256sum -c - ||
+            echo "::warning::Procrun $PROCRUN's exes differ from those of the legacy package (synode 0.8.0)"
+          ls -l $winsrv
 
       # ---- 6. build, package ----
       # The test package's html-web loads no dynaResource handler: the release default (e.g. doctree.jserv's

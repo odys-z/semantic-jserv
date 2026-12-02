@@ -76,6 +76,7 @@ runs:
         pkgs=($WORK/dl/build/synode-*x64_linux*.tar.gz)
         [ ${#pkgs[@]} -eq 1 ] && [ -f "${pkgs[0]}" ] || { echo "::error::synode-package-linux: not one synode linux tar.gz: ${pkgs[*]}"; exit 1; }
         echo "PACKAGE=${pkgs[0]}" >> $GITHUB_ENV
+        python $CONFIG/closed_test.py winsrv "${pkgs[0]}"     # winsrv/: Windows only, complete
         echo "### Package: \`$(basename ${pkgs[0]})\` (built by this run, ${GITHUB_SHA::7})" >> $GITHUB_STEP_SUMMARY
         mkdir -p $WORK/desktop && cp -r $WORK/dl/build/desktop/. $WORK/desktop/
         ls -l $WORK/desktop/res $WORK/desktop/settings

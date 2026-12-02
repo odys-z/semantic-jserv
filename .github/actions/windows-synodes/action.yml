@@ -72,6 +72,7 @@ runs:
         pkgs=($WORK/dl/build/synode-*x64_windows*.zip)
         [ ${#pkgs[@]} -eq 1 ] && [ -f "${pkgs[0]}" ] || { echo "::error::synode-package-windows: not one synode windows zip: ${pkgs[*]}"; exit 1; }
         echo "PACKAGE=${pkgs[0]}" >> $GITHUB_ENV
+        python $CONFIG/closed_test.py winsrv "${pkgs[0]}"     # winsrv/: Windows only, complete
         echo "### Package: \`$(basename ${pkgs[0]})\` (built by this run, ${GITHUB_SHA::7})" >> $GITHUB_STEP_SUMMARY
 
     - name: Download the synode package

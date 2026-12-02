@@ -14,6 +14,7 @@ Used by the synodes-{windows,linux}-{closed,upgrade}-test.yml workflows.
     python closed_test.py upgraded     <node> <upgrade-log>
     python closed_test.py resources-applied <node>
     python closed_test.py packed-bats  <node>
+    python closed_test.py winsrv       <package>
     python closed_test.py desktop      <node> <synid> [<app-settings.json before the upgrade>]
     python closed_test.py shortcuts    <node> <synid>
     python closed_test.py repack       <package> <out-package> <json>
@@ -27,6 +28,10 @@ h-photos: a docname with '%' is a LIKE pattern; each node needs at least --min r
 packed-bats: the package's winsrv/install-*.bat are stamped at build (jserv-album/tasks.py config,
 the BEGIN line's mark), with the jar versions of its bin/resource.json; Windows packages since installing
 stopped stamping them (synodepy3 winsrv.py), so a package built before fails here.
+
+winsrv: what a package built by this run has of winsrv/ (jserv-album/tasks.py package()): a Windows zip
+the service bats and Procrun (WINSRV_FILES), html-service's bats and the exes, none committed in
+synode.py/winsrv; a Linux tar.gz no winsrv/ at all (the systemd units are generated at install).
 
 desktop: the desktop's settings/app-settings.json is the node's (synode_id, synode_vol, the existing
 volume of WEB-INF/settings.json, which the desktop's volume button requires), and its wsagent_jar is there; after an upgrade (given the file before it), the installer's values are kept
@@ -434,6 +439,36 @@ def packed_bats(node):
     summary(f'### Build mark: winsrv bats {BUILD_MARK} ({", ".join(stamped)})')
 
 
+WINSRV_FILES = ('install-jserv-w.bat', 'install-html-w.bat',      # stamped at build, synode.py/winsrv
+                'install-html-srv.bat', 'uninstall-html-srv.bat',  # html-service/java/src/test
+                'portfolio-ia64.exe', 'portfolio-mgr.exe',         # Commons Daemon's Procrun
+                'stop-winsrv.bat', 'restart-winsrv.bat')
+
+
+def winsrv(package):
+    """winsrv/ of a package: all of WINSRV_FILES in a Windows zip, nothing in a Linux tar.gz."""
+    import tarfile
+    import zipfile
+    name = os.path.basename(package)
+    if zipfile.is_zipfile(package):
+        with zipfile.ZipFile(package) as z:
+            names = z.namelist()
+    else:
+        with tarfile.open(package) as t:
+            names = t.getnames()
+    names = [n.replace('\\', '/').removeprefix('./') for n in names]
+    packed = sorted(n.removeprefix('winsrv/') for n in names if n.startswith('winsrv/'))
+    if name.endswith('.zip'):
+        missing = [f for f in WINSRV_FILES if f not in packed]
+        if missing:
+            fail(f'{name}: no winsrv/{", winsrv/".join(missing)}: the Windows services can\'t be installed')
+        summary(f'### winsrv/ of {name}: {", ".join(packed)}')
+    else:
+        if packed:
+            fail(f'{name}: winsrv/ in a Linux package (Windows only): {", ".join(packed)}')
+        summary(f'### {name}: no winsrv/ (Linux)')
+
+
 def repack(package, out, patch):
     """A copy of a package (zip or tar.gz) with its bin/resource.json updated by the json patch."""
     import io
@@ -497,6 +532,8 @@ def main():
         resources_applied(a[0])
     elif cmd == 'packed-bats':
         packed_bats(a[0])
+    elif cmd == 'winsrv':
+        winsrv(a[0])
     elif cmd == 'desktop':
         desktop(*a)
     elif cmd == 'shortcuts':
