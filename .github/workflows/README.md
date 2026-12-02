@@ -8,6 +8,7 @@
 | `synodes-windows-upgrade-test.yml` | by hand | The Windows closed test, then `upgrade.exe` on every synode, then the checks again |
 | `version-revival-7days.yml` | every 6 days, or by hand | Builds the test clients, echoes to the central, keeps the vcpkg cache alive |
 | `picking-marks.yml` | on a push changing a picking list, or by hand | The upgrade picking lists (`doctree-picks.json`, `resource.json` config_picks) against their marks in antson, semantic-doc and html-service |
+| `exif-parse-test.yml` | weekly, on a push changing the exif parser or test media, or by hand | Every exiftool a synode may run (the distros' apt packages, the newest release, older CPAN releases; Linux and Windows) against the test media: file type, mime, size, geo x / y, width / height, rotation, from `exiftool -s -n` first, then guessed; the current `Exiftool.parseExif()` is reported |
 
 Start one from the Actions tab: pick the workflow, **Run workflow**, choose the branch (e.g.
 `portfolio-0.8`). The test resources and their details are in [`../closed-test/README.md`](../closed-test/README.md).
@@ -63,6 +64,7 @@ Inputs and their defaults (the run form shows the same):
 | `synodes-windows-upgrade-test.yml` | the same, and `upgrade_tag` (newest) |
 | `version-revival-7days.yml` | `anclient_ref` (`master`), `central_release` (`alpha-central-0.1.8`) |
 | `picking-marks.yml` | `antson_ref` (`master`), `semantic_doc_ref` (`main`), `html_service_ref` (`main`) |
+| `exif-parse-test.yml` | `cpan_versions` (`11.85 12.16 12.42 12.70`) |
 
 ## Managing the run history
 

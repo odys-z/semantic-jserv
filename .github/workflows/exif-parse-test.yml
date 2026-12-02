@@ -1,0 +1,188 @@
+# Exif parse test: can each exiftool version a synode may run produce what the synodes store for a doc,
+# file type, mime type, size, geo-location (h_photos.geox = longitude, geoy = latitude, decimal degrees),
+# width / height and rotation?
+#
+# Versions:
+#   apt      the distros' own (libimage-exiftool-perl), in their containers
+#   release  the newest (https://exiftool.org/ver.txt), from exiftool.org else SourceForge, and older
+#            CPAN releases (BackPAN keeps them all); on Linux and Windows. Windows: the newest as
+#            exiftool-<ver>_64.zip (exiftool(-k).exe renamed exiftool.exe, as synodepy3 does), the CPAN
+#            ones as the Perl script under Strawberry Perl, through exiftool.bat.
+#
+# Each job runs .github/exif-parse/run.sh: mvn test of .github/exif-parse (ExifParseTest), on the media of
+# jserv-album/test/res, jserv-album/volume-dynamo and docsync.jserv/src/test/res/anclient.java, and an
+# orient6.jpg the exiftool tested writes. Required fields are taken from the stable output first
+# (exiftool -s -n), then guessed from the readable output; "guess only" checks the guessing alone. The
+# current parser (jserv-album's Exiftool.parseExif()) is reported, not checked. Each job's report goes to
+# the run's summary; the raw outputs, report.md and surefire reports to the artifact exif-parse-<label>.
+
+name: exif-parse-test
+
+on:
+  workflow_dispatch:
+    inputs:
+      cpan_versions:
+        description: 'older exiftool releases, from CPAN / BackPAN (space separated)'
+        required: false
+        default: '11.85 12.16 12.42 12.70'
+  schedule:
+    - cron: '17 3 * * 1'          # Mondays: a new exiftool release
+  push:
+    paths:
+      - 'jserv-album/src/main/java/io/oz/album/helpers/Exiftool*.java'
+      - 'jserv-album/src/main/java/io/oz/album/helpers/Metadata.java'
+      - 'jserv-album/test/res/**'
+      - 'jserv-album/volume-dynamo/**'
+      - 'docsync.jserv/src/test/res/anclient.java/**'
+      - '.github/exif-parse/**'
+      - '.github/workflows/exif-parse-test.yml'
+
+env:
+  CPAN_VERSIONS: ${{ inputs.cpan_versions || '11.85 12.16 12.42 12.70' }}
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        run: |
+          newest=$(curl -fsSL https://exiftool.org/ver.txt | tr -d '[:space:]')
+          [[ $newest =~ ^[0-9]+\.[0-9]+$ ]] || { echo "::error::exiftool.org/ver.txt: '$newest'"; exit 1; }
+          for v in $CPAN_VERSIONS; do
+            [[ $v =~ ^[0-9]+\.[0-9]+$ ]] || { echo "::error::cpan_versions: not a version: '$v'"; exit 1; }
+          done
+          m=$(jq -nc --arg n "$newest" --arg c "$CPAN_VERSIONS" '
+                [ ([{ver: $n, src: "newest"}] + ($c | split(" ") | map(select(. != "" and . != $n)) | map({ver: ., src: "cpan"})))[]
+                  | . as $v | ("ubuntu-latest", "windows-latest") | $v + {os: .} ]')
+          echo "matrix=$m" >> $GITHUB_OUTPUT
+          echo "newest exiftool $newest; CPAN: $CPAN_VERSIONS" >> $GITHUB_STEP_SUMMARY
+
+  release:
+    needs: versions
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.versions.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    name: release ${{ matrix.ver }} (${{ matrix.os }})
+    defaults:
+      run:
+        shell: bash
+    env:
+      LABEL: ${{ matrix.ver }}-${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: .github/exif-parse/pom.xml
+
+      - name: exiftool ${{ matrix.ver }} (${{ matrix.src }})
+        env:
+          VER: ${{ matrix.ver }}
+          SRC: ${{ matrix.src }}
+        run: |
+          tmp=$( [ "$RUNNER_OS" = Windows ] && cygpath -m "$RUNNER_TEMP" || echo "$RUNNER_TEMP" )
+          dir=$tmp/exiftool && mkdir -p $dir && cd $dir
+
+          get() {  # file, urls...
+            local f=$1; shift
+            for u in "$@"; do curl -fsSL -o "$f" "$u" && return 0; done
+            echo "::error::$f: not found at $*"; return 1
+          }
+
+          if [ "$RUNNER_OS" = Windows ] && [ "$SRC" = newest ]; then
+            pkg=exiftool-${VER}_64.zip
+            get $pkg "https://exiftool.org/$pkg" "https://sourceforge.net/projects/exiftool/files/$pkg/download"
+            7z x -y -bso0 $pkg
+            home=$(dirname "$(find . -name 'exiftool*.exe' | head -1)")
+            mv "$home"/exiftool*.exe "$home/exiftool.exe"
+            exe=$dir/${home#./}/exiftool.exe
+          else
+            pkg=Image-ExifTool-$VER.tar.gz
+            if [ "$SRC" = newest ]; then
+              get $pkg "https://exiftool.org/$pkg" "https://sourceforge.net/projects/exiftool/files/$pkg/download"
+            else
+              get $pkg "https://cpan.metacpan.org/authors/id/E/EX/EXIFTOOL/$pkg" \
+                       "https://backpan.perl.org/authors/id/E/EX/EXIFTOOL/$pkg"
+            fi
+            tar xzf $pkg
+            script=$dir/Image-ExifTool-$VER/exiftool
+            if [ "$RUNNER_OS" = Windows ]; then
+              perl=/c/Strawberry/perl/bin/perl.exe
+              [ -x $perl ] || { echo "::error::no Strawberry Perl at $perl"; exit 1; }
+              printf '@"%s" "%s" %%*\r\n' "$(cygpath -w $perl)" "$(cygpath -w "$script")" > $dir/exiftool.bat
+              exe=$dir/exiftool.bat
+            else
+              chmod +x "$script"
+              exe=$script
+            fi
+          fi
+
+          got=$("$exe" -ver | tr -d '[:space:]')
+          [ "$got" = "$VER" ] || { echo "::error::$exe -ver: '$got', not $VER"; exit 1; }
+          echo "EXIFTOOL=$exe" >> $GITHUB_ENV
+          echo "exiftool $VER ($SRC, $RUNNER_OS): $exe"
+
+      - name: test
+        run: bash .github/exif-parse/run.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: exif-parse-${{ env.LABEL }}
+          path: |
+            ${{ env.OUT }}
+            .github/exif-parse/target/surefire-reports
+          if-no-files-found: ignore
+
+  apt:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: 'ubuntu:22.04', label: ubuntu-22.04}
+          - {image: 'ubuntu:24.04', label: ubuntu-24.04}
+          - {image: 'debian:12',    label: debian-12}
+          - {image: 'debian:13',    label: debian-13}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    name: apt (${{ matrix.image }})
+    defaults:
+      run:
+        shell: bash
+    env:
+      EXIFTOOL: exiftool
+    steps:
+      - name: apt install exiftool, maven, git
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates curl git maven libimage-exiftool-perl > /dev/null
+          ver=$(exiftool -ver | tr -d '[:space:]')
+          echo "LABEL=apt-${{ matrix.label }}-$ver" >> $GITHUB_ENV
+          echo "exiftool $ver: ${{ matrix.image }} libimage-exiftool-perl $(dpkg-query -W -f='${Version}' libimage-exiftool-perl)"
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: test
+        run: bash .github/exif-parse/run.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: exif-parse-${{ env.LABEL }}
+          path: |
+            ${{ env.OUT }}
+            .github/exif-parse/target/surefire-reports
+          if-no-files-found: ignore
