@@ -69,11 +69,8 @@ jobs:
         with: {repository: odys-z/html-service, path: github/html-service}
       - uses: actions/checkout@v7
         with: {repository: odys-z/JRE-Mirror, path: github/JRE-Mirror}
-      - uses: actions/checkout@v7          # private: registry-central, registry-jclient
-        with:
-          repository: odys-z/Semantic-Network
-          path: github/Semantic-Network
-          token: ${{ secrets.SEMANTIC_NETWORK_TOKEN || secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
+      # Not Semantic-Network: the closed tests run the central of a fixed release (start-central,
+      # alpha-central-0.1.8), and install-maven-local --ci-test builds no registry jars
       - uses: actions/checkout@v7          # Windows desktop: Anclient's tasks.py checks these FetchContent sources
         if: inputs.os == 'windows'
         with: {repository: odys-z/anson.cmake, path: github/anson.cmake}
@@ -295,14 +292,24 @@ jobs:
       - name: Summary
         if: always()
         run: |
+          # never fails: it reports whatever ran (SRC and DEPLOY are unset if the job stopped before they were)
+          src=${SRC:-$GITHUB_WORKSPACE/github}
           {
-            echo "### Synode package, $OS (tasks.ci.json $(jq -r .version $DEPLOY), synode.py3 $(jq -r .ver_synodepy3 $DEPLOY), html-web $(jq -r .html_jar_v $DEPLOY), ws-agent $(jq -r .ipcagent_ver $DEPLOY))"
+            if [ -f "$DEPLOY" ]; then
+              echo "### Synode package, $OS (tasks.ci.json $(jq -r .version $DEPLOY), synode.py3 $(jq -r .ver_synodepy3 $DEPLOY), html-web $(jq -r .html_jar_v $DEPLOY), ws-agent $(jq -r .ipcagent_ver $DEPLOY))"
+            else
+              echo "### Synode package, $OS (stopped before the deploy config)"
+            fi
             echo "| source | head |"; echo "|---|---|"
-            for r in semantic-jserv antson semantic-transact semantic-DA semantic-doc Anclient html-service JRE-Mirror Semantic-Network anson.cmake anclient.cmake; do
-              [ -d $SRC/$r/.git ] && echo "| $r | \`$(git -C $SRC/$r log -1 --format='%h %ad %s' --date=short)\` |"
+            for r in semantic-jserv antson semantic-transact semantic-DA semantic-doc Anclient html-service JRE-Mirror anson.cmake anclient.cmake; do
+              if [ -d "$src/$r/.git" ]; then
+                echo "| $r | \`$(git -C "$src/$r" log -1 --format='%h %ad %s' --date=short)\` |"
+              fi
             done
-            [ -f $RUNNER_TEMP/py-versions.txt ] && { echo; echo '```'; cat $RUNNER_TEMP/py-versions.txt; echo '```'; }
-          } >> $GITHUB_STEP_SUMMARY
+            if [ -f "$RUNNER_TEMP/py-versions.txt" ]; then
+              echo; echo '```'; cat "$RUNNER_TEMP/py-versions.txt"; echo '```'
+            fi
+          } >> $GITHUB_STEP_SUMMARY || true
 
       - uses: actions/upload-artifact@v7
         with:
