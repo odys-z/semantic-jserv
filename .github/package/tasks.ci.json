@@ -40,7 +40,8 @@
     "JRE-Mirror"          : "{github}/JRE-Mirror"
   },
   "deploy": {
-    "mirror_path"   : null,
+    "mirror_path"   : {"en": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10"},
+    "//mirror_path" : "synode-cli downloads jre17 from here (synode.json en.jre_mirror); synode.github.json's default is a LAN mirror",
     "central_iport" : "127.0.0.1:1991",
     "central_path"  : "regist-central",
     "centralUid"    : "admin",
