@@ -751,6 +751,8 @@ def package(c: Context, deploy: str = 'tasks.json'):
     if taskcfg is None:
         taskcfg = cast(SynodeTask, Anson.from_file(deploy))
 
+    create_volume(c)
+
     jre_img = taskcfg.jre_release.split('/')[-1]
     temp_jre_path = f'jre17-temp/{jre_img}'
 
@@ -962,7 +964,6 @@ def make(c: Context, deploy: str = 'tasks.json', gpg: str = None):
     global taskcfg
     taskcfg = cast(SynodeTask, Anson.from_file(deploy))
     clean(c)
-    create_volume(c)
     build(c, deploy=deploy)
     package(c, deploy=deploy)
 
