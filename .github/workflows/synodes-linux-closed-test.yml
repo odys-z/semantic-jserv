@@ -38,7 +38,7 @@ on:
       anclient_ref:
         description: 'Branch / tag of odys-z/Anclient for the test client'
         required: false
-        default: 'portfolio-0.8'
+        default: 'master'
 
 permissions:
   contents: read

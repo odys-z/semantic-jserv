@@ -30,7 +30,7 @@ gh workflow run synodes-windows-closed-test.yml -R $R --ref portfolio-0.8 \
     -f release_tag=portfolip-0.8 \
     -f central_repo=Acadynamo/Resources-release \
     -f central_release=alpha-central-0.1.8 \
-    -f anclient_ref=portfolio-0.8
+    -f anclient_ref=master
 
 # Linux / Windows upgrade test: install release_tag, then upgrade to upgrade_tag (empty: the newest package)
 gh workflow run synodes-linux-upgrade-test.yml   -R $R --ref portfolio-0.8 \
@@ -57,11 +57,11 @@ Inputs and their defaults (the run form shows the same):
 
 | Workflow | Inputs (default) |
 |---|---|
-| `synodes-linux-closed-test.yml` | `release_tag` (newest), `central_repo` (`Acadynamo/Resources-release`), `central_release` (`alpha-central-0.1.8`), `anclient_ref` (`portfolio-0.8`) |
+| `synodes-linux-closed-test.yml` | `release_tag` (newest), `central_repo` (`Acadynamo/Resources-release`), `central_release` (`alpha-central-0.1.8`), `anclient_ref` (`master`) |
 | `synodes-windows-closed-test.yml` | the same as Linux |
 | `synodes-linux-upgrade-test.yml` | the same, and `upgrade_tag` (newest) |
 | `synodes-windows-upgrade-test.yml` | the same, and `upgrade_tag` (newest) |
-| `version-revival-7days.yml` | `anclient_ref` (`portfolio-0.8`), `central_release` (`alpha-central-0.1.8`) |
+| `version-revival-7days.yml` | `anclient_ref` (`master`), `central_release` (`alpha-central-0.1.8`) |
 | `picking-marks.yml` | `antson_ref` (`master`), `semantic_doc_ref` (`main`), `html_service_ref` (`main`) |
 
 ## Managing the run history

@@ -94,7 +94,7 @@ The package logs in to Central as `admin` with `centralPswd` from its `WEB-INF/s
 ## The desktop push
 
 The test client is `odys-z/Anclient` `examples/example.slint/github-tests` (branch from the run
-form, default `portfolio-0.8`): the desktop's ws client and IPC agent tests without Slint, webview
+form, default `master`): the desktop's ws client and IPC agent tests without Slint, webview
 or SurrealismUI. Its targets:
 
 - `revial_tests`: echo to the central (`CENTRAL_URL`), used by version-revival-7days;
@@ -126,7 +126,7 @@ no run has restored for 7 days. version-revival-7days restores it every 6 days.
   `winsrv.web`) and waits for the jserv ports.
 - The Java client is built from source: `semantic.jserv` and `jserv-album-lib` of the workflow's
   branch, `java/eclipse-workspace/anclient.jserv` of Anclient (`anclient_ref`, default
-  `portfolio-0.8`). albumtier takes version ranges, so the run warns if it resolved another version
+  `master`). albumtier takes version ranges, so the run warns if it resolved another version
   (a newer one in Maven Central). Then `E2EPushTest` (albumtier `src/test`) logs in to the hub as
   `admin` with the domain token, as the Android app does (`AlbumContext`), pushes a copy of
   `64x48.png` named `64x48_e2e_<time>_<nonce>.png`, and the workflow waits for it in `h_photos` of
