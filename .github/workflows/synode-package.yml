@@ -70,8 +70,14 @@ jobs:
         with: {repository: odys-z/html-service, path: github/html-service}
       - uses: actions/checkout@v7
         with: {repository: odys-z/JRE-Mirror, path: github/JRE-Mirror}
-      # Not Semantic-Network: the closed tests run the central of a fixed release (start-central,
-      # alpha-central-0.1.8), and install-maven-local --ci-test builds no registry jars
+      # private: registry-jclient (synodict.jclient, docsync.jserv's dependency, not in Maven Central);
+      # its central is not built (install-maven-local --ci-test): the closed tests run the central of a
+      # fixed release (start-central, alpha-central-0.1.8)
+      - uses: actions/checkout@v7
+        with:
+          repository: Acadynamo/Semantic-Network
+          path: github/Semantic-Network
+          token: ${{ secrets.SEMANTIC_NETWORK_TOKEN || secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
       - uses: actions/checkout@v7          # Windows desktop: Anclient's tasks.py checks these FetchContent sources
         if: inputs.os == 'windows'
         with: {repository: odys-z/anson.cmake, path: github/anson.cmake}
@@ -315,7 +321,7 @@ jobs:
               echo "### Synode package, $OS (stopped before the deploy config)"
             fi
             echo "| source | head |"; echo "|---|---|"
-            for r in semantic-jserv antson semantic-transact semantic-DA semantic-doc Anclient html-service JRE-Mirror anson.cmake anclient.cmake; do
+            for r in semantic-jserv antson semantic-transact semantic-DA semantic-doc Anclient html-service JRE-Mirror Semantic-Network anson.cmake anclient.cmake; do
               if [ -d "$src/$r/.git" ]; then
                 echo "| $r | \`$(git -C "$src/$r" log -1 --format='%h %ad %s' --date=short)\` |"
               fi
