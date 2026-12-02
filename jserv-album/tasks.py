@@ -645,6 +645,11 @@ def build(c: Context, deploy: str = 'tasks.json'):
             Copy the jar into res, removing the other versions' ws-agent-*.jar there first: the desktop
             package carries its whole dist/res, and the closed tests stop on two IPC agent jars.
             '''
+            # a folder, also when the desktop is not built here (synode-package.yml's placeholder dist/):
+            # shutil.copy() into a missing res would write the jar as a file named res
+            if os.path.isfile(res):
+                os.remove(res)
+            os.makedirs(res, exist_ok=True)
             for old in Path(res).glob('ws-agent-*.jar'):
                 if old.name != os.path.basename(jar):
                     print('removing', old)
