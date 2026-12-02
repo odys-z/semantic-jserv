@@ -20,7 +20,7 @@ inputs:
     default: 7e43e0768a
   vcpkg-packages:
     description: vcpkg packages (triplet x64-linux)
-    default: openssl boost-url entt nlohmann-json ixwebsocket[core,openssl]
+    default: openssl boost-url entt nlohmann-json ixwebsocket[core,openssl] cpr
 
 outputs:
   build-dir:

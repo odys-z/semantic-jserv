@@ -22,7 +22,7 @@ on:
       anclient_ref:
         description: 'Branch / tag of odys-z/Anclient'
         required: false
-        default: 'portfolio-0.8'
+        default: 'master'
       central_release:
         description: 'Release tag of the central in Acadynamo/Resources-release'
         required: false
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: odys-z/Anclient
-          ref: ${{ inputs.anclient_ref || 'portfolio-0.8' }}    # inputs are empty on schedule
+          ref: ${{ inputs.anclient_ref || 'master' }}    # inputs are empty on schedule
           path: Anclient
 
       - uses: actions/setup-java@v6
