@@ -180,8 +180,11 @@ jobs:
       - name: Android SDK and a test keystore
         run: |
           sdk=$( [ "$OS" = windows ] && cygpath -m "$ANDROID_HOME" || echo "$ANDROID_HOME" )
-          mgr=$sdk/cmdline-tools/latest/bin/sdkmanager$( [ "$OS" = windows ] && echo .bat )
-          yes | "$mgr" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          # not `$( [ windows ] && echo .bat )`: on Linux the test's status 1 is the assignment's, and -e exits
+          mgr=$sdk/cmdline-tools/latest/bin/sdkmanager
+          [ "$OS" = windows ] && mgr=$mgr.bat
+          # yes is killed by SIGPIPE (141) when sdkmanager stops reading: with pipefail that would fail the step
+          { yes || true; } | "$mgr" "platforms;android-34" "build-tools;34.0.0" > /dev/null
           ks=$(dirname $DEPLOY)/ci-release.keystore
           keytool -genkeypair -noprompt -keystore $ks -alias ci -keyalg RSA -keysize 2048 -validity 30 \
                   -storepass ci-test-pass -keypass ci-test-pass -dname "CN=closed-test"
