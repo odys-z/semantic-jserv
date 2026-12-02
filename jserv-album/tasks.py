@@ -268,7 +268,7 @@ def clean(c: Context):
 
 
 @task
-def install_maven_local(c: Context, deploy: str='tasks.closed-test.json', gpg: str = None):
+def install_maven_local(c: Context, deploy: str='tasks.closed-test.json', gpg: str = None, ci_test: bool = False):
     '''
     Install jserv-album's depending jars locally.
 
@@ -288,10 +288,12 @@ def install_maven_local(c: Context, deploy: str='tasks.closed-test.json', gpg: s
     Also install html-service
     :param c:
     :param gpg: gpg-passphrase
+    :param ci_test: for the CI tests, inv install-maven-local --ci-test (synode-package.yml):
+                    mvn with -Dgpg.skip=true, the jars are not signed and no gpg-passphrase is needed
     :return: None
     '''
 
-    if LangExt.isblank(gpg):
+    if not ci_test and LangExt.isblank(gpg):
         Utils.warn("gpg-passphrase is blank!")
         sys.exit(-1)
     
@@ -316,7 +318,8 @@ def install_maven_local(c: Context, deploy: str='tasks.closed-test.json', gpg: s
 
     print('----------  Install Local Maven ---------')
     for pth in pom_locations:
-        mvn = f'mvn clean install -Dgpg.passphrase={gpg} -DskipTests'
+        mvn = 'mvn clean install -Dgpg.skip=true -DskipTests' if ci_test else \
+              f'mvn clean install -Dgpg.passphrase={gpg} -DskipTests'
         print('****************************************************************************')
         print('*', pth, ":", mvn)
         print('****************************************************************************')
@@ -511,29 +514,26 @@ def build(c: Context, deploy: str = 'tasks.json'):
         cp_only(src_wsagent_jar(), desk_dist_res_dir())
 
     buildcmds = [
-        # desktop
-        # - desktop.ipc-agent
         [wsagent, 'mvn clean compile package -DskipTests'],
-        # - desktop.ext, app-settings.json -> dist; create the desktop setting here is necessary for standalone clients
-        [desktop, f'invoke shallow-pack --deploy={absdeploy}'],
-        ['.', cmd_cp_wsagent_jar], # issue: gitprjs['album-wsagent'] cannot be undstand by slint/tasks.py
+        ['.', f'rm -f {web_dist}/res-vol/portfolio-*.apk']
+    ]
 
-        # apk
-        ['.', f'rm -f {web_dist}/res-vol/portfolio-*.apk'],
-        # JAVA_HOME is set in validate()
-        [taskcfg.git_prj('album-android'), 'gradlew.bat assembleRelease' if os.name == 'nt' else './gradlew assembleRelease'],
+    if os.name == 'nt':
+        buildcmds.extend([
+            [desktop, f'invoke shallow-pack --deploy={absdeploy}'],
+            ['.', cmd_cp_wsagent_jar],
+            [taskcfg.git_prj('album-android'), 'gradlew.bat assembleRelease']
+        ])
+    else:
+        buildcmds.append([taskcfg.git_prj('album-android'), 'gradlew assembleRelease'])
 
+    buildcmds.extend([
         ['.', f'cp -f {taskcfg.get_gradleprj_apk()} {web_dist}/res-vol/{taskcfg.get_apk_name()}' \
                 if os.name == 'nt' else f'touch {web_dist}/res-vol/portfolio-{taskcfg.apk_ver}.apk' ], # TODO build apk in Linux...
 
-        # both builds of album-web (webpack.config.js): [name].min.js, [name].prod.min.js, with .gz and .map;
-        # all the chunks: entries, vendor-*, lazy pages (doctree, story) and webpack's unnamed chunks (_*),
-        # so a chunk the builds no longer emit is not packed (webpack-assets.json lists the emitted ones)
         [f'{web_dist}', 'rm -f *.min.js *.min.js.gz *.min.js.map *.min.js.map.gz webpack-assets.json report.html'],
         [sdoc_src, 'npm run pack'],
         [web_root, 'npm run install-semantic-doc'],
-        # [sdoc_src, f'"{sys.executable}" diff-anclient.py --check'],
-        # [os.path.dirname(web_root), f'"{sys.executable}" diff-anclient.py {os.path.basename(web_root)} --check'],
         [web_root, 'webpack'],
 
         [web_dist, updateApkRes],
@@ -544,7 +544,45 @@ def build(c: Context, deploy: str = 'tasks.json'):
         [taskcfg.git_prj('html-service'), 'mvn clean compile package'],
 
         [synode_py, cmd_build_synodepy3],
-    ]
+    ])
+
+    # buildcmds = [
+    #     # desktop
+    #     # - desktop.ipc-agent
+    #     [wsagent, 'mvn clean compile package -DskipTests'],
+    #     # - desktop.ext, app-settings.json -> dist; create the desktop setting here is necessary for standalone clients
+    #     #   POSIX 0.8.4: no desktop, neither built nor packaged (package() packs it on Windows only)
+    #     *([[desktop, f'invoke shallow-pack --deploy={absdeploy}'],
+    #        ['.', cmd_cp_wsagent_jar]] # issue: gitprjs['album-wsagent'] cannot be undstand by slint/tasks.py
+    #       if os.name == 'nt' else []),
+
+    #     # apk
+    #     ['.', f'rm -f {web_dist}/res-vol/portfolio-*.apk'],
+    #     # JAVA_HOME is set in validate(). POSIX: not built, a placeholder is touched below
+    #     *([[taskcfg.git_prj('album-android'), 'gradlew.bat assembleRelease']] if os.name == 'nt' else []),
+
+    #     ['.', f'cp -f {taskcfg.get_gradleprj_apk()} {web_dist}/res-vol/{taskcfg.get_apk_name()}' \
+    #             if os.name == 'nt' else f'touch {web_dist}/res-vol/portfolio-{taskcfg.apk_ver}.apk' ], # TODO build apk in Linux...
+
+    #     # both builds of album-web (webpack.config.js): [name].min.js, [name].prod.min.js, with .gz and .map;
+    #     # all the chunks: entries, vendor-*, lazy pages (doctree, story) and webpack's unnamed chunks (_*),
+    #     # so a chunk the builds no longer emit is not packed (webpack-assets.json lists the emitted ones)
+    #     [f'{web_dist}', 'rm -f *.min.js *.min.js.gz *.min.js.map *.min.js.map.gz webpack-assets.json report.html'],
+    #     [sdoc_src, 'npm run pack'],
+    #     [web_root, 'npm run install-semantic-doc'],
+    #     # [sdoc_src, f'"{sys.executable}" diff-anclient.py --check'],
+    #     # [os.path.dirname(web_root), f'"{sys.executable}" diff-anclient.py {os.path.basename(web_root)} --check'],
+    #     [web_root, 'webpack'],
+
+    #     [web_dist, updateApkRes],
+    #     ['.', f'cat {web_dist}/{taskcfg.host_json}'],
+
+    #     #
+    #     ['.', 'mvn clean compile package -DskipTests'],
+    #     [taskcfg.git_prj('html-service'), 'mvn clean compile package'],
+
+    #     [synode_py, cmd_build_synodepy3],
+    # ]
 
     print('--------------  build  ------------------')
     for pth, cmd in buildcmds:
@@ -748,7 +786,8 @@ def package(c: Context, deploy: str = 'tasks.json'):
         else:
             print("[*** TODO *** 0.8.0]  skip building & packaging desktop-posix")
 
-        Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
+        # if os.name == 'nt': # POSIX: the apk is not built (build())
+        #     Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
 
         if os.name == 'nt': # Linux: synode.py3 from PyPI
             Utils.copy_anyway(f'{synode_py}/dist/upgrade.exe', taskcfg.get_upgrader(), log=True)
