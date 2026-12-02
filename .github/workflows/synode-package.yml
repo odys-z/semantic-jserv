@@ -15,7 +15,8 @@
 #    release, signed with a throwaway key); on Windows, the JRE and exiftool zips tasks.py packs, and the
 #    desktop, not built (no CMake): a placeholder album_gui.exe, and a qt-build/CMakeCache.txt pointing
 #    FetchContent to checkouts of anson.cmake and anclient.cmake, which Anclient's tasks.py checks.
-# 6. invoke build, invoke package (version 0.8.4 of tasks.ci.json). Before anything is built, the
+# 6. The test central started (start-central), as invoke build registers the org in its central;
+#    invoke build, invoke package (version 0.8.4 of tasks.ci.json). Before anything is built, the
 #    versions tasks.ci.json pins must be their sources' (.github/package/source-versions.json).
 # 7. Checks the package: bin/resource.json, the jars and the synode.py3 wheel agree on the versions.
 # 8. Uploads the make result, build-<version>/ (package, apk; on Windows also the desktop zip and
@@ -233,6 +234,15 @@ jobs:
           cfg.dynaResource.handler = ''
           cfg.toFile(p)
           EOF
+
+      # invoke build registers tasks.ci.json's org in its central (jserv-album tasks.py register_org(),
+      # DEV-OPS): building supposes the central is running, here the closed tests' (127.0.0.1:1991,
+      # admin 123456, alpha-central-0.1.8, which already has org closed-test of market alpha)
+      - name: Start the registry central
+        uses: ./github/semantic-jserv/.github/actions/start-central
+        with:
+          token: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
+          path: ${{ runner.temp }}/central
 
       - name: invoke build
         working-directory: github/semantic-jserv/jserv-album

@@ -30,7 +30,7 @@ from types import LambdaType
 from typing import cast
 
 # Debug Note: PyInsertall uses what ever packages in the user's venv, not isolated one like the build module.
-from anson.io.odysz.common import Utils, LangExt, requir_pkg
+from anson.io.odysz.common import Utils, requir_pkg
 requir_pkg("build")
 requir_pkg("pyinstaller")
 requir_pkg("jre-mirror", "0.1.2")
@@ -43,14 +43,9 @@ requir_pkg("semantics.py3", "0.6.16")  # SynodeTask.synodepy3_ver(), pkg_res()
 requir_pkg("anson.py3", "0.6.6")
 requir_pkg("anclient.py3", "0.2.7")
 
-from anclient.io.odysz.jclient import SessionClient, OnError
 from anson.io.odysz.anson import Anson
 from invoke import task, Context
-from semanticshare.io.odysz.semantic.jprotocol import AnsonMsg, MsgCode
-from semanticshare.io.oz.anclient.app import UIResources
 from semanticshare.io.oz.invoke import SynodeTask
-from semanticshare.io.oz.syn import SyncUser
-from semanticshare.io.oz.syn.registry import AnRegistry, SynodeConfig, RegistReq, Centralport, RegistResp, SynOrg
 
 
 ORG = 'ura'
@@ -83,44 +78,6 @@ def validate(c: Context):
                     input('  Press Enter to continue...')
     
 
-@task
-def register_org(c: Context, taskcfg: SynodeTask):
-    # ISSUE org-communitier: to be moved from the Registry tier (regist.serv, a = c/org) to the
-    # central's Communitier (community.serv), which creates / updates a_orgs with a verified session.
-    # See ../issues/central-org-communitier.md
-    regiserv = f'http://{taskcfg.deploy.central_iport}/{taskcfg.deploy.central_path}'
-
-    def registerOrg(client: SessionClient, func_uri: str, market: str, orgid: str):
-        org = SynOrg(orgtype=market, orgid=orgid, orgname=orgid)
-        req = RegistReq(RegistReq.A.createOrg, market)
-        req.Uri(func_uri).dictionary(SynodeConfig(org=org)).as_jserv(regiserv)
-        msg = AnsonMsg(Centralport.regist).Body(req).Header(ssinf=client.ssInf)
-
-        onerr = OnError(on_err= lambda c, e, args: sys.exit(e))
-        resp = client.commit(msg, onerr)
-
-        if resp is not None:
-            print(client.myservRt, resp.code)
-            print(f'<{RegistReq.A.registDom}>', resp.toBlock())
-
-        return cast(RegistResp, resp)
-
-    print("* login   :", regiserv)
-    # a real login since anclient.py3 0.2.8 (ISSUE central-login, fixed); raises SsException if refused
-    ssclient = SessionClient.loginWithUri(servroot=regiserv,
-            uri='/sys/tasks', uid=taskcfg.deploy.admin, pswdPlain=taskcfg.deploy.central_pswd)
-
-    print("* register:", regiserv)
-    resp = registerOrg(client=ssclient, func_uri='/sys/tasks',
-                       market=taskcfg.deploy.market_id, orgid=taskcfg.deploy.orgid)
-    if resp.code != MsgCode.ok:
-        print('*', resp.msg())
-        sys.exit(f'Cannot create / update org {taskcfg.deploy.orgid} in market {taskcfg.deploy.market_id}')
-    else:
-        print('* OK!')
-        print('*', resp.msg())
-
-
 @task(validate)
 def config(c, abstask_json: str):
     print('--------------    configuration   ------------------')
@@ -129,12 +86,6 @@ def config(c, abstask_json: str):
 
     taskcfg = cast(SynodeTask, Anson.from_file(abstask_json))
 
-    # ISSUE central-uid: deploy.admin is written as registry synusers[0], with which Synodes log in central
-    # (AppSettings.merge_ip_json2db()). 0.8.0: both must be 'admin'. See ../issues/central-uid-synode-login.md
-    if not (taskcfg.deploy.admin == taskcfg.deploy.centralUid == 'admin'):
-        Utils.warn(f"**** ERROR **** deploy.admin ({taskcfg.deploy.admin}) and deploy.centralUid "
-                   f"({taskcfg.deploy.centralUid}) must both be 'admin'. See ../issues/central-uid-synode-login.md")
-        sys.exit(-1)
     version_file = os.path.join(this_directory, 'src', 'synodepy3', '__version__.py')
     Utils.update_patterns(version_file, {
         'synode_ver = "[0-9\\.]+"': f'synode_ver = "{taskcfg.version}"',
@@ -146,39 +97,15 @@ def config(c, abstask_json: str):
         'ipcagent_ver = "[0-9\\.]+"': f'ipcagent_ver = "{taskcfg.ipcagent_ver}"'
     })
 
-    synode_ui = cast(UIResources, Anson.from_file(Path('src') / 'synodepy3' / 'synode.github.json'))
-    synode_ui.lang = taskcfg.deploy.lang
-
-    if LangExt.len(taskcfg.deploy.mirror_path) > 0:
-        # according to synode_ui, not tasks.json
-        for lang, ss in synode_ui.langs.items():
-            if lang in taskcfg.deploy.mirror_path:
-                inject = taskcfg.deploy.mirror_path[lang]
-                ss.update({'jre_mirror': inject})
-                print(f'jre_mirror updated: [{lang}: {inject}]')
-            else:
-                print(f'**** WARING **** : {lang}.jre_mirror is not configured in tasks.json. value: {ss.get("jre_mirror")}')
-
-    synode_ui.toFile(Path('src') / 'synodepy3' / 'synode.json')
-
-    dom_registry: AnRegistry = cast(AnRegistry, Anson.from_file(Path('registry') / 'dictionary.github.json'))
-    dom_registry.config.org.orgId = taskcfg.deploy.orgid
-    dom_registry.config.org.orgType = taskcfg.deploy.market_id
-    # The default domain, deploy.domain; blank: the installers select the community's first domain in the central.
-    # getattr(): task jsons and semantics.py3 wheels before deploy.domain.
-    dom_registry.config.domain = getattr(taskcfg.deploy, 'domain', None) or ''
-    dom_registry.synusers = [SyncUser(orgid=taskcfg.deploy.orgid, userId=taskcfg.deploy.admin, pswd=taskcfg.deploy.domain_token)]
-    dom_registry.synusers[0].domain = dom_registry.config.domain
-    dom_registry.toFile(Path('registry') / 'dictionary.json')
-
     Utils.update_patterns('pyproject.toml',
                           {'version = "[0-9\\.]+" # ': f'version = "{taskcfg.synodepy3_ver()}" # '})
 
-    print("***********************************************")
-    print(f"* Registering Markt Org {taskcfg.deploy.market_id} : {taskcfg.deploy.orgid}")
-    register_org(c, taskcfg=taskcfg)
-    print("* TODO - to further simplify configuration, let's setup the default domain.")
-    print("***********************************************")
+    # DEV-OPS: the market info (synode.json, registry/dictionary.json) and the org's registration in the
+    # central are handled only by the main tasks, jserv-album/tasks.py (config_market(), register_org()),
+    # which made the files before this build; building synode.py3 needs them
+    for made in [Path('src') / 'synodepy3' / 'synode.json', Path('registry') / 'dictionary.json']:
+        if not made.is_file():
+            sys.exit(f'{made} is missing: it is made by the main tasks, jserv-album: invoke config --deploy=<task json>')
 
 
 @task
