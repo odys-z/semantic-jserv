@@ -112,6 +112,15 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: github/semantic-jserv/jserv-album/pom.xml
+      # the apk's Gradle dependencies (Android Gradle Plugin, its tools): without a cache every run fetches
+      # them from Maven Central, which answers a busy runner pool with 429 Too Many Requests
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('github/Anclient/examples/example.android/**/*.gradle', 'github/Anclient/examples/example.android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
