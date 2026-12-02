@@ -1,0 +1,312 @@
+# Builds the synode package of one OS from the latest sources: the first stage of synode-lifespan.yml,
+# which calls it for linux and windows. Reusable only (workflow_call).
+#
+# 1. Checks out the sources side by side in $SRC (the layout of .github/package/tasks.ci.json's
+#    gitprjs, as in ~/github): this repository and every source repository at its default branch's head.
+#    The deploy config is a copy of tasks.ci.json with this OS's jre_name (and on Windows, jre_release).
+# 2. Installs the Python packages tasks.py imports, from the sources, in install-py-local's order.
+#    tasks.py can't install them itself: it imports and checks them before any task runs.
+# 3. npm: semantic-doc/src and album-web; then the @anclient/* sources are copied over the copies
+#    npm installed (diff-anclient.py "s a"), as install-maven-local's validate() checks them
+#    (diff-anclient.py --check).
+# 4. invoke install-maven-local --ci-test: the jars from the sources, not signed.
+# 5. The resources not in the sources: an Android SDK settings file and a test keystore (the apk,
+#    release, signed with a throwaway key); on Windows, the JRE and exiftool zips tasks.py packs, and the
+#    desktop, not built (no CMake): a placeholder album_gui.exe, and a qt-build/CMakeCache.txt pointing
+#    FetchContent to checkouts of anson.cmake and anclient.cmake, which Anclient's tasks.py checks.
+# 6. invoke build, invoke package (version 0.8.4 of tasks.ci.json). Before anything is built, the
+#    versions tasks.ci.json pins must be their sources' (.github/package/source-versions.json).
+# 7. Checks the package: bin/resource.json, the jars and the synode.py3 wheel agree on the versions.
+# 8. Uploads the make result, build-<version>/ (package, apk; on Windows also the desktop zip and
+#    upgrade.exe), and on Linux the closed test's desktop push files, as the artifact
+#    synode-package-<os>.
+
+name: synode-package
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: linux or windows
+        type: string
+        required: true
+    outputs:
+      artifact:
+        description: Name of the uploaded artifact
+        value: ${{ jobs.package.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ${{ inputs.os == 'windows' && 'windows-latest' || 'ubuntu-24.04' }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash          # Git Bash on Windows
+    outputs:
+      artifact: synode-package-${{ inputs.os }}
+    env:
+      OS: ${{ inputs.os }}
+      PY_PYTHON: '3.12'      # Windows: synode.py's tasks.py runs `py`, the launcher: setup-python's 3.12
+
+    steps:
+      # ---- 1. sources ----
+      - uses: actions/checkout@v7
+        with: {path: github/semantic-jserv}
+      - uses: actions/checkout@v7
+        with: {repository: odys-z/antson, path: github/antson}
+      - uses: actions/checkout@v7
+        with: {repository: odys-z/semantic-transact, path: github/semantic-transact}
+      - uses: actions/checkout@v7
+        with: {repository: odys-z/semantic-DA, path: github/semantic-DA}
+      - uses: actions/checkout@v7
+        with: {repository: odys-z/semantic-doc, path: github/semantic-doc}
+      - uses: actions/checkout@v7
+        with: {repository: odys-z/Anclient, path: github/Anclient}
+      - uses: actions/checkout@v7
+        with: {repository: odys-z/html-service, path: github/html-service}
+      - uses: actions/checkout@v7
+        with: {repository: odys-z/JRE-Mirror, path: github/JRE-Mirror}
+      - uses: actions/checkout@v7          # private: registry-central, registry-jclient
+        with:
+          repository: odys-z/Semantic-Network
+          path: github/Semantic-Network
+          token: ${{ secrets.SEMANTIC_NETWORK_TOKEN || secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
+      - uses: actions/checkout@v7          # Windows desktop: Anclient's tasks.py checks these FetchContent sources
+        if: inputs.os == 'windows'
+        with: {repository: odys-z/anson.cmake, path: github/anson.cmake}
+      - uses: actions/checkout@v7
+        if: inputs.os == 'windows'
+        with: {repository: odys-z/anclient.cmake, path: github/anclient.cmake}
+
+      - name: Paths, the deploy config of this OS
+        run: |
+          ws=$( [ "$OS" = windows ] && cygpath -m "$GITHUB_WORKSPACE" || echo "$GITHUB_WORKSPACE" )
+          tmp=$( [ "$OS" = windows ] && cygpath -m "$RUNNER_TEMP" || echo "$RUNNER_TEMP" )
+          src=$ws/github
+          { echo "SRC=$src"; echo "DEPLOY=$tmp/tasks.ci.json"; echo "OUT=$tmp/synode-package"; } >> $GITHUB_ENV
+          if [ "$OS" = windows ]; then
+            # the JRE zip packed on Windows, relative to jserv-album (also ../ of it, from Anclient example.slint)
+            jq '.jre_name = "x64_windows"
+              | .jre_release = "../../JRE-Mirror/temurin17-binaries/jdk-17.0.17+10/bins/OpenJDK17U-jre_x64_windows_hotspot_17.0.17_10.zip"' \
+               $src/semantic-jserv/.github/package/tasks.ci.json > $tmp/tasks.ci.json
+            # invoke runs the tasks' commands in cmd.exe: rm, cp, touch, cat of Git's usr/bin
+            echo "C:\\Program Files\\Git\\usr\\bin" >> $GITHUB_PATH
+          else
+            cp $src/semantic-jserv/.github/package/tasks.ci.json $tmp/tasks.ci.json
+            # semantic-doc/src/diff-anclient.py's default sources, ../../anclient/js (Windows: case-insensitive)
+            ln -s Anclient $src/anclient
+          fi
+          jq -r '"deploy: \(.version) \(.jre_name)"' $tmp/tasks.ci.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: github/semantic-jserv/jserv-album/pom.xml
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      # versions pinned in tasks.ci.json against their sources (.github/package/source-versions.json)
+      - name: Check the pinned versions
+        run: python $SRC/semantic-jserv/.github/package/check_versions.py $DEPLOY $SRC
+
+      # ---- 2. Python (install-py-local's order) ----
+      - name: Python packages from the sources
+        run: |
+          python -m pip install -q --upgrade pip
+          # tasks.py's requir_pkg() (jserv-album, synode.py)
+          pip install -q invoke build pyinstaller "pillow>=10.0.0" qrcode psutil "prompt-toolkit>=3.0.52" \
+                         "pyside6>=6.6.0,<=6.8.2.1"
+          for p in antson/py3 antson/semantics.py3 JRE-Mirror Anclient/py3; do
+            pip install -q "$SRC/$p"
+          done
+          pip list 2>/dev/null | grep -Ei '^(anson|semantics|jre-mirror|anclient)\.?' | tee $RUNNER_TEMP/py-versions.txt
+
+      # ---- 3. npm ----
+      - name: npm (semantic-doc, album-web)
+        run: |
+          (cd $SRC/semantic-doc/src && npm ci --no-audit --no-fund && npm run pack)
+          # album's build tools (babel, ...) are example.js's; album installs semantic-doc from the
+          # tarball just packed (package.json: file:../../../../semantic-doc/src/dist-pack/semantic-doc-<v>.tgz)
+          (cd $SRC/Anclient/examples/example.js && npm install --no-audit --no-fund)
+          (cd $SRC/Anclient/examples/example.js/album && npm install --no-audit --no-fund)
+          # tasks.py build() runs `webpack` in album-web
+          echo "$SRC/Anclient/examples/example.js/album/node_modules/.bin" >> $GITHUB_PATH
+          echo "$SRC/Anclient/examples/example.js/node_modules/.bin" >> $GITHUB_PATH
+
+      - name: Copy the @anclient/* sources into node_modules
+        run: |
+          # The latest sources over the published copies npm installed: diff-anclient.py's
+          # "s a" (source -> copy, all) and "y"; at the end of input it quits. Then its --check, the
+          # same as validate()'s. A copy of another release line is not copied, and --check fails.
+          (cd $SRC/Anclient/examples/example.js
+           printf 's a\ny\n' | python diff-anclient.py album -p anreact semantier
+           python diff-anclient.py album --check -p anreact semantier)
+          (cd $SRC/semantic-doc/src
+           printf 's a\ny\n' | python diff-anclient.py
+           python diff-anclient.py --check)
+
+      # ---- 4. Maven (install-maven-local) ----
+      - name: invoke install-maven-local
+        working-directory: github/semantic-jserv/jserv-album
+        run: invoke install-maven-local --deploy=$DEPLOY --ci-test     # mvn install -Dgpg.skip=true
+
+      # ---- 5. the resources not in the sources ----
+      - name: Android SDK and a test keystore
+        run: |
+          sdk=$( [ "$OS" = windows ] && cygpath -m "$ANDROID_HOME" || echo "$ANDROID_HOME" )
+          mgr=$sdk/cmdline-tools/latest/bin/sdkmanager$( [ "$OS" = windows ] && echo .bat )
+          yes | "$mgr" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          ks=$(dirname $DEPLOY)/ci-release.keystore
+          keytool -genkeypair -noprompt -keystore $ks -alias ci -keyalg RSA -keysize 2048 -validity 30 \
+                  -storepass ci-test-pass -keypass ci-test-pass -dname "CN=closed-test"
+          # a throwaway key: the test package's apk is not a release
+          printf 'sdk.dir=%s\nrelease.storeFile=%s\nrelease.storePassword=ci-test-pass\nrelease.keyAlias=ci\nrelease.keyPassword=ci-test-pass\n' \
+                 "$sdk" "$ks" > $SRC/Anclient/examples/example.android/local.properties
+
+      - name: Windows, the JRE, exiftool and the desktop placeholder
+        if: inputs.os == 'windows'
+        run: |
+          jre=$SRC/semantic-jserv/jserv-album/$(jq -r .jre_release $DEPLOY)
+          mkdir -p "$(dirname $jre)"
+          curl -fsSL -o "$jre" \
+            "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/$(basename $jre)"
+          # tasks.py package(): bin/exiftool.zip <- ./task-res-exiftool-13.21_64.zip (https://exiftool.org)
+          curl -fsSL -o $SRC/semantic-jserv/jserv-album/task-res-exiftool-13.21_64.zip \
+            "https://sourceforge.net/projects/exiftool/files/exiftool-13.21_64.zip/download"
+          # the desktop is not built: shallow-pack skips the build when the exe exists, and still writes
+          # the settings and the shortcut scripts; Anclient's tasks.py checks anson.cmake / anclient.cmake
+          # at import, from qt-build/CMakeCache.txt: FetchContent's own override of the sources
+          slint=$SRC/Anclient/examples/example.slint
+          mkdir -p $slint/qt-build/dist && : > $slint/qt-build/dist/album_gui.exe
+          printf '%s\n' "# synode-package.yml: no CMake build, FetchContent sources for tasks.py's check" \
+                 "FETCHCONTENT_SOURCE_DIR_ANSON.CMAKE:PATH=$SRC/anson.cmake" \
+                 "FETCHCONTENT_SOURCE_DIR_ANCLIENT.CMAKE:PATH=$SRC/anclient.cmake" > $slint/qt-build/CMakeCache.txt
+          ls -l "$jre" $SRC/semantic-jserv/jserv-album/task-res-exiftool-13.21_64.zip $slint/qt-build/dist
+
+      # ---- 6. build, package ----
+      # The test package's html-web loads no dynaResource handler: the release default (e.g. doctree.jserv's
+      # io.oz.sdoc.htmlsrv.ResPathsTier) is emptied in this checkout only, WEB-INF of tasks.ci.json's web_inf_dir.
+      # Read and written as its Anson type (semantics.py3's io.odysz.semantic.jserv.WebConfig, installed from
+      # the sources above): its "comments" is not a field, so this copy drops it.
+      - name: No dynaResource handler (test package only)
+        working-directory: github/semantic-jserv/jserv-album
+        run: |
+          python - "$(jq -r .web_inf_dir $DEPLOY)/html-service.json" <<'EOF'
+          import sys
+          from typing import cast
+          from anson.io.odysz.anson import Anson
+          from semanticshare.io.odysz.semantic.jserv import WebConfig, DynaResource
+          p = sys.argv[1]
+          cfg = cast(WebConfig, Anson.from_file(p))
+          if not isinstance(cfg, WebConfig) or cfg.dynaResource is None:
+              sys.exit(f'{p}: not an io.odysz.semantic.jserv.WebConfig with a dynaResource: {type(cfg).__name__}')
+          print(f'{p}: dynaResource.handler {cfg.dynaResource.handler!r} -> ""')
+          cfg.dynaResource.handler = ''
+          cfg.toFile(p)
+          EOF
+
+      - name: invoke build
+        working-directory: github/semantic-jserv/jserv-album
+        run: invoke build --deploy=$DEPLOY
+
+      - name: invoke package
+        working-directory: github/semantic-jserv/jserv-album
+        run: invoke package --deploy=$DEPLOY
+
+      # ---- 7. the package's versions ----
+      - name: Check the package
+        id: check
+        working-directory: github/semantic-jserv/jserv-album
+        run: |
+          dir=build-$(jq -r .version $DEPLOY)
+          ls -l $dir
+          python - "$dir" "$DEPLOY" <<'EOF'
+          import glob, json, os, re, sys, tarfile, zipfile
+          pkgdir, deploy = sys.argv[1:]
+          d = json.load(open(deploy))
+          pkgs = glob.glob(os.path.join(pkgdir, f"synode-{d['version']}-{d['jre_name']}-*"))
+          pkgs = [p for p in pkgs if p.endswith(('.tar.gz', '.zip'))]
+          if len(pkgs) != 1: sys.exit(f'::error::not one synode package in {pkgdir}: {pkgs}')
+          pkg = pkgs[0]
+          if pkg.endswith('.zip'):
+              z = zipfile.ZipFile(pkg); names = set(z.namelist()); read = lambda n: z.read(n)
+          else:
+              t = tarfile.open(pkg); names = {m.name.lstrip('./') for m in t.getmembers()}
+              read = lambda n: t.extractfile(next(m for m in t.getmembers() if m.name.lstrip('./') == n)).read()
+          res = json.loads(read('bin/resource.json'))
+          errs = []
+          for k, v in {'jar_ver': d['version'], 'html_srver': d['html_jar_v'], 'web_ver': d['web_ver']}.items():
+              if res['versions'].get(k) != v: errs.append(f'resource.json versions.{k} = {res["versions"].get(k)}, tasks.ci.json: {v}')
+          for k, f in res['files'].items():
+              if f not in names: errs.append(f'resource.json files.{k}: {f} is not in the package')
+          if res['files'].get('synode.py') in names:
+              import io
+              with zipfile.ZipFile(io.BytesIO(read(res['files']['synode.py']))) as w:
+                  src = w.read('synodepy3/__version__.py').decode()
+              pins = dict(re.findall(r'^(\w+)\s*=\s*"([^"]*)"', src, re.M))
+              for k, v in {'synodepy3_ver': d['ver_synodepy3'], 'jar_ver': d['version'], 'html_srver': d['html_jar_v'],
+                           'ipcagent_ver': d['ipcagent_ver']}.items():
+                  if pins.get(k) != v: errs.append(f'wheel __version__.{k} = {pins.get(k)}, tasks.ci.json: {v}')
+          apk = os.path.join(pkgdir, f"portfolio-{d['apk_ver']}.apk")
+          if not os.path.isfile(apk) or os.path.getsize(apk) == 0: errs.append(f'no apk built: {apk}')
+          for e in errs: print(f'::error::{e}')
+          print(os.path.basename(pkg), json.dumps(res['versions']))
+          sys.exit(1 if errs else 0)
+          EOF
+          echo "dir=$dir" >> $GITHUB_OUTPUT
+
+      # ---- 8. the artifact ----
+      - name: Collect the artifact
+        env:
+          DIR: ${{ steps.check.outputs.dir }}
+        run: |
+          rm -rf $OUT && mkdir -p $OUT
+          cp -r $SRC/semantic-jserv/jserv-album/$DIR/. $OUT/          # the make result: build-<version>/
+          if [ "$OS" = linux ]; then
+            # the Linux closed test's desktop push: the IPC agent jar and the desktop settings, as the
+            # Windows desktop's (Anclient example.slint tasks.py create_desktop_settings()); no Linux desktop
+            mkdir -p $OUT/desktop/res $OUT/desktop/settings
+            agent=ws-agent-$(jq -r .ipcagent_ver $DEPLOY).jar
+            cp $SRC/Anclient/examples/example.wsagent/target/$agent $OUT/desktop/res/
+            jq --slurpfile t $DEPLOY '
+                 ($t[0].deploy) as $d
+               | .market_id = $d.market_id | .market_name = $d.market | .org = $d.orgid
+               | .synode_id = "" | .device = "" | .admin = $d.admin | .domain_token = $d.domain_token
+               | .java_path = "jre17/bin/java" | .doctier_jar = "not used"
+               | .regiserv = "http://\($d.central_iport)/\($d.central_path)"
+               | .centralUid = $d.centralUid | .centralPswd = $d.central_pswd
+               | .synode_vol = "" | .synode_jserv = "" | .album_web = ($d.web_port | tostring)
+               | .wshost = "127.0.0.1" | .wsport = $d.ws_port
+               | .wsagent_jar = "res/ws-agent-\($t[0].ipcagent_ver).jar"' \
+               $SRC/Anclient/examples/example.slint/app/settings/app-settings.github.json \
+               > $OUT/desktop/settings/app-settings.json
+          fi
+          find $OUT -type f | sed "s#$OUT/##" | sort
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Synode package, $OS (tasks.ci.json $(jq -r .version $DEPLOY), synode.py3 $(jq -r .ver_synodepy3 $DEPLOY), html-web $(jq -r .html_jar_v $DEPLOY), ws-agent $(jq -r .ipcagent_ver $DEPLOY))"
+            echo "| source | head |"; echo "|---|---|"
+            for r in semantic-jserv antson semantic-transact semantic-DA semantic-doc Anclient html-service JRE-Mirror Semantic-Network anson.cmake anclient.cmake; do
+              [ -d $SRC/$r/.git ] && echo "| $r | \`$(git -C $SRC/$r log -1 --format='%h %ad %s' --date=short)\` |"
+            done
+            [ -f $RUNNER_TEMP/py-versions.txt ] && { echo; echo '```'; cat $RUNNER_TEMP/py-versions.txt; echo '```'; }
+          } >> $GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: synode-package-${{ inputs.os }}
+          path: ${{ env.OUT }}/
+          retention-days: 30
+          if-no-files-found: error

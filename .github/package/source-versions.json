@@ -1,0 +1,4 @@
+{
+  "//": "Versions pinned in tasks.ci.json that must equal their sources' (check_versions.py, synode-package.yml): {tasks.ci.json field: the version file, relative to the folder of the sources}. A pom.xml's <project><version>, a package.json's or pyproject.toml's version. Add a line for each package to check.",
+  "ipcagent_ver": "Anclient/examples/example.wsagent/pom.xml"
+}

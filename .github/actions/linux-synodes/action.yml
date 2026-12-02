@@ -1,7 +1,9 @@
 name: Set up the Linux synodes
 description: >
-  Steps 1-5 of the Linux closed test, the counterpart of windows-synodes: downloads the synode Linux
-  tar.gz and the desktop-*.zip of the same release, extracts the package for hub, prv1, prv2,
+  Steps 1-5 of the Linux closed test, the counterpart of windows-synodes: takes the synode Linux
+  tar.gz, with the IPC agent jar and the desktop settings, built from the latest sources by
+  synode-package.yml in this run (package-source this-run, synode-lifespan.yml), or the newest one in a
+  release, with the desktop-*.zip of the same release (package-source release), extracts the package for hub, prv1, prv2,
   installs its synode_py3 wheel (synode-cli, synode-upgrade-srv), starts the central
   (.github/actions/start-central), configures each node with synode-cli (answers/linux/<node>.txt),
   which installs and starts the 2 systemd services, waits for the jservs, then reports and checks
@@ -22,8 +24,11 @@ inputs:
   central-release:
     description: Release tag of the central
     default: alpha-central-0.1.8
+  package-source:
+    description: "this-run: synode-package-linux, built by this run (synode-lifespan.yml); release: the newest synode linux package in release-tag"
+    default: release
   release-tag:
-    description: Release of the synode package, empty for the newest synode linux tar.gz in any release
+    description: Release of the synode package (package-source release), empty for the newest synode linux tar.gz in any release
     default: ''
 
 outputs:
@@ -57,7 +62,28 @@ runs:
         done
 
     # ---- 1. the package and the desktop ----
+    - name: The package built from the latest sources
+      if: inputs.package-source == 'this-run'
+      uses: actions/download-artifact@v7
+      with:
+        name: synode-package-linux
+        path: ${{ env.WORK }}/dl/build
+
+    - name: Take the built package and its desktop files
+      if: inputs.package-source == 'this-run'
+      shell: bash
+      run: |
+        pkgs=($WORK/dl/build/synode-*x64_linux*.tar.gz)
+        [ ${#pkgs[@]} -eq 1 ] && [ -f "${pkgs[0]}" ] || { echo "::error::synode-package-linux: not one synode linux tar.gz: ${pkgs[*]}"; exit 1; }
+        echo "PACKAGE=${pkgs[0]}" >> $GITHUB_ENV
+        echo "### Package: \`$(basename ${pkgs[0]})\` (built by this run, ${GITHUB_SHA::7})" >> $GITHUB_STEP_SUMMARY
+        mkdir -p $WORK/desktop && cp -r $WORK/dl/build/desktop/. $WORK/desktop/
+        ls -l $WORK/desktop/res $WORK/desktop/settings
+        want=$(jq -r .wsagent_jar $WORK/desktop/settings/app-settings.json)
+        [ -f "$WORK/desktop/$want" ] || { echo "::error::synode-package artifact: settings wsagent_jar is $want, not in desktop/"; exit 1; }
+
     - name: Download the synode package and the desktop
+      if: inputs.package-source == 'release'
       shell: bash
       env:
         RELEASE_TAG: ${{ inputs.release-tag }}

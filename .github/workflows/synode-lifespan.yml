@@ -1,0 +1,62 @@
+# The synode's life span, from the latest sources, on Linux and Windows:
+#
+#   package-linux   -> closed-linux     build the package (synode-package.yml), then install and run it
+#   package-windows -> closed-windows   (synodes-<os>-closed-test.yml, given this run's package)
+#
+# The two chains are independent: one OS failing doesn't stop the other. A closed test runs only if
+# its package was built. The closed tests run by hand test the newest package of a release instead.
+#
+# Upgrades are not tested here yet (synodes-*-upgrade-test.yml install releases).
+
+name: synode-lifespan
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'jserv-album/**'
+      - 'jserv-album-lib/**'
+      - 'semantic.jserv/**'
+      - 'docsync.jserv/**'
+      - 'synode.py/**'
+      - '.github/package/**'
+      - '.github/closed-test/**'
+      - '.github/actions/**'
+      - '.github/workflows/synode-lifespan.yml'
+      - '.github/workflows/synode-package.yml'
+      - '.github/workflows/synodes-*-closed-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synode-lifespan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-linux:
+    uses: ./.github/workflows/synode-package.yml
+    with:
+      os: linux
+    secrets: inherit
+
+  package-windows:
+    uses: ./.github/workflows/synode-package.yml
+    with:
+      os: windows
+    secrets: inherit
+
+  closed-linux:
+    needs: package-linux
+    uses: ./.github/workflows/synodes-linux-closed-test.yml
+    with:
+      package-artifact: ${{ needs.package-linux.outputs.artifact }}
+    secrets: inherit
+
+  closed-windows:
+    needs: package-windows
+    uses: ./.github/workflows/synodes-windows-closed-test.yml
+    with:
+      package-artifact: ${{ needs.package-windows.outputs.artifact }}
+    secrets: inherit

@@ -525,11 +525,10 @@ def build(c: Context, deploy: str = 'tasks.json'):
             [taskcfg.git_prj('album-android'), 'gradlew.bat assembleRelease']
         ])
     else:
-        buildcmds.append([taskcfg.git_prj('album-android'), 'gradlew assembleRelease'])
+        buildcmds.append([taskcfg.git_prj('album-android'), './gradlew assembleRelease'])  # bash: . is not on PATH
 
     buildcmds.extend([
-        ['.', f'cp -f {taskcfg.get_gradleprj_apk()} {web_dist}/res-vol/{taskcfg.get_apk_name()}' \
-                if os.name == 'nt' else f'touch {web_dist}/res-vol/portfolio-{taskcfg.apk_ver}.apk' ], # TODO build apk in Linux...
+        ['.', f'cp -f {taskcfg.get_gradleprj_apk()} {web_dist}/res-vol/{taskcfg.get_apk_name()}'],
 
         [f'{web_dist}', 'rm -f *.min.js *.min.js.gz *.min.js.map *.min.js.map.gz webpack-assets.json report.html'],
         [sdoc_src, 'npm run pack'],
@@ -786,8 +785,7 @@ def package(c: Context, deploy: str = 'tasks.json'):
         else:
             print("[*** TODO *** 0.8.0]  skip building & packaging desktop-posix")
 
-        # if os.name == 'nt': # POSIX: the apk is not built (build())
-        #     Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
+        Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
 
         if os.name == 'nt': # Linux: synode.py3 from PyPI
             Utils.copy_anyway(f'{synode_py}/dist/upgrade.exe', taskcfg.get_upgrader(), log=True)

@@ -1,7 +1,9 @@
 # Windows end-to-end test of the closed-test packages, started by hand from the Actions tab.
 # The Windows twin of synodes-linux-closed-test.yml, with the Java (Android) client pushing.
 #
-# 1. Downloads the newest synode-*-x64_windows*.zip from this repo's releases (or the tag given).
+# 1. Called by synode-lifespan.yml: the package its run built from the latest sources
+#    (synode-package-windows). Run by hand: the newest synode-*-x64_windows*.zip in the release
+#    release_tag (a fixed tag, portfolio-0.8 by default; the file name may change).
 # 2. Extracts it for 3 nodes: hub, prv1, prv2.
 # 3. Starts the registry central of CENTRAL_RELEASE (.github/actions/start-central; private
 #    release, read with the secret REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN).
@@ -23,12 +25,27 @@
 name: synodes-windows-closed-test
 
 on:
+  workflow_call:              # synode-lifespan.yml, after its package-windows job
+    inputs:
+      package-artifact:
+        description: Artifact of this run with the package (synode-package-windows)
+        type: string
+        required: true
+      central_repo:
+        type: string
+        default: 'Acadynamo/Resources-release'
+      central_release:
+        type: string
+        default: 'alpha-central-0.1.8'
+      anclient_ref:
+        type: string
+        default: 'master'
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag to test (empty: the newest synode windows zip in any release)'
-        required: false
-        default: ''
+        description: 'Release whose newest synode package is tested (the file name may change)'
+        required: true
+        default: 'portfolio-0.8'
       central_repo:
         description: 'Repository of the central release'
         required: false
@@ -99,6 +116,7 @@ jobs:
           token: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
           central-repo: ${{ inputs.central_repo }}
           central-release: ${{ inputs.central_release }}
+          package-source: ${{ inputs.package-artifact != '' && 'this-run' || 'release' }}
           release-tag: ${{ inputs.release_tag }}
 
       # ---- 6. the Java client pushes a photo to the hub ----

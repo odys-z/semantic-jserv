@@ -1,6 +1,8 @@
 name: Set up the Windows synodes
 description: >
-  Steps 1-5 of the Windows closed test: downloads the synode Windows zip, extracts it for hub, prv1,
+  Steps 1-5 of the Windows closed test: takes the synode Windows zip built from the latest sources by
+  synode-package.yml in this run (package-source this-run, synode-lifespan.yml), or the newest one in a
+  release (package-source release), extracts it for hub, prv1,
   prv2, starts the central (.github/actions/start-central), configures each node with setup-cli.exe
   (answers/windows/<node>.txt, through a pseudo console), which installs the Windows services, waits
   for the jservs, then reports and checks the central's domain tables.
@@ -19,8 +21,11 @@ inputs:
   central-release:
     description: Release tag of the central
     default: alpha-central-0.1.8
+  package-source:
+    description: "this-run: synode-package-windows, built by this run (synode-lifespan.yml); release: the newest synode windows package in release-tag"
+    default: release
   release-tag:
-    description: Release of the synode package, empty for the newest synode windows zip in any release
+    description: Release of the synode package (package-source release), empty for the newest synode windows zip in any release
     default: ''
 
 outputs:
@@ -53,7 +58,24 @@ runs:
         done
 
     # ---- 1. the package ----
+    - name: The package built from the latest sources
+      if: inputs.package-source == 'this-run'
+      uses: actions/download-artifact@v7
+      with:
+        name: synode-package-windows
+        path: ${{ env.WORK }}/dl/build
+
+    - name: Take the built package
+      if: inputs.package-source == 'this-run'
+      shell: bash
+      run: |
+        pkgs=($WORK/dl/build/synode-*x64_windows*.zip)
+        [ ${#pkgs[@]} -eq 1 ] && [ -f "${pkgs[0]}" ] || { echo "::error::synode-package-windows: not one synode windows zip: ${pkgs[*]}"; exit 1; }
+        echo "PACKAGE=${pkgs[0]}" >> $GITHUB_ENV
+        echo "### Package: \`$(basename ${pkgs[0]})\` (built by this run, ${GITHUB_SHA::7})" >> $GITHUB_STEP_SUMMARY
+
     - name: Download the synode package
+      if: inputs.package-source == 'release'
       shell: bash
       env:
         RELEASE_TAG: ${{ inputs.release-tag }}

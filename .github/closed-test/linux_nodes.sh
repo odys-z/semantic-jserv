@@ -23,6 +23,7 @@ check_services() {
   for s in $srv $websrv; do
     systemctl is-active --quiet "$s" || {
       systemctl status "$s" --no-pager -l | tail -20
+      sudo journalctl -u "$s" --no-pager | tail -40     # the service's own error (java's stderr)
       echo "::error::$1: service $s is not active"; return 1; }
   done
   wait_port $2 120 || {

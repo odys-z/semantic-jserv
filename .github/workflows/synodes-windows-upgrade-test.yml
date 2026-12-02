@@ -109,6 +109,7 @@ jobs:
           token: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
           central-repo: ${{ inputs.central_repo }}
           central-release: ${{ inputs.central_release }}
+          package-source: release            # the installed version is a release's (upgrades: not from the latest sources yet)
           release-tag: ${{ inputs.release_tag }}
 
       - name: Push photo 1 (before the upgrade)
