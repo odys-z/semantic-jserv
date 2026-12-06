@@ -29,4 +29,26 @@ class JServUrlTest {
 		assertTrue(JServUrl.valid("http://[::3]:8964/root-path/echo.less"));
 	}
 
+
+	/**
+	 * The url's root is never kept in subpaths, the same as semantics.py3's JServUrl.
+	 * @since 1.6.2
+	 */
+	@Test
+	void testParse() {
+		JProtocol album = new JProtocol("jserv-album");
+
+		assertEquals("http://127.0.0.1:8964/jserv-album",
+			new JServUrl(album).jserv("http://127.0.0.1:8964/jserv-album", "t").jserv());
+		assertEquals("https://127.0.0.1:8964/jserv-album/a/b",
+			new JServUrl(album).jserv("https://127.0.0.1:8964/jserv-album/a/b", "t").jserv());
+
+		// no path: the protocol's root
+		assertEquals("http://localhost:1984/jserv-album",
+			new JServUrl(album).jserv("http://localhost:1984", "t").jserv());
+
+		// another root: warned, the protocol's root, not both
+		assertEquals("http://127.0.0.1:8964/jserv-album/a",
+			new JServUrl(album).jserv("http://127.0.0.1:8964/other/a", "t").jserv());
+	}
 }

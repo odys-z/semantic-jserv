@@ -143,15 +143,19 @@ public class JServUrl extends Anson {
 			port = Integer.valueOf((String) jservparts[3]); 
 		}
 
-		subpaths = (String[]) jservparts[4];
-		mustnonull(subpaths);
 		@SuppressWarnings("deprecation")
 		String protocolroot = protocol != null && protocol.protocolpath != null? protocol.protocolpath : JProtocol.urlroot;
-		shouldeqs(new Object(){}, protocolroot, subpaths[0]);
 
-		if (eq(protocolroot, subpaths[0]))
-			subpaths = LangExt.<String>removele(subpaths, 0);  
-		
+		// The url's first segment is its root, never kept in subpaths: jserv() joins the protocol's.
+		// A url of another root is warned, and the protocol's root is used, the same as semantics.py3.
+		// A url without path keeps the protocol's root (1.6.2).
+		String[] paths = (String[]) jservparts[4];
+		if (isNull(paths))
+			subpaths = null;
+		else {
+			shouldeqs(new Object(){}, protocolroot, paths[0]);
+			subpaths = LangExt.<String>removele(paths, 0);
+		}
 		jservtime = timestamp;
 		return this;
 	}
