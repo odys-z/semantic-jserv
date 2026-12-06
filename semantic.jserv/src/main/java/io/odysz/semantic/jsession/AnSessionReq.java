@@ -26,6 +26,45 @@ public class AnSessionReq extends AnsonBody {
 		public static final String init = "init";
 		public static final String touch = "touch";
 		public static final String ping = "ping";
+
+		/**
+		 * Log in and register (or restore) the client device in one request.
+		 * Device clients (Android, desktop) use this act; web clients use {@link #login}.
+		 * The reply's profile is the login handler's subclass of {@link JProfile},
+		 * e.g. io.oz.jserv.docs.syn.DocProfile, carrying the device id to save
+		 * per domain at client side.
+		 *
+		 * <p>Behaviour of {@link #registLogin} and {@link #login}, after the password check,
+		 * where "found" means the id exists in the org's doc_devices, whoever owns it, and
+		 * the id's prefix is the synode that issued it (synode0):</p>
+		 * <table border="1">
+		 * <tr><th>a</th><th>deviceId</th><th>server</th></tr>
+		 * <tr><td>regist_login</td><td>none</td>
+		 *     <td>register a new device, with or without {@link AnSessionReq#devname};
+		 *         reply the new id</td></tr>
+		 * <tr><td>regist_login</td><td>found</td>
+		 *     <td>use it; update the device name if it differs</td></tr>
+		 * <tr><td>regist_login</td><td>not found, prefix is this synode</td>
+		 *     <td>register a new device (this synode issued the id, so the row is gone)</td></tr>
+		 * <tr><td>regist_login</td><td>not found, prefix is another synode of the domain</td>
+		 *     <td>reject: device-not-synced, with synode0; the client may log in to synode0,
+		 *         or wait for synchronization</td></tr>
+		 * <tr><td>regist_login</td><td>not found, unknown or no prefix (old id)</td>
+		 *     <td>reject: the client tells the user to wait for synchronization, and
+		 *         registers again only on the user's choice</td></tr>
+		 * <tr><td>login</td><td>none</td>
+		 *     <td>as before (web clients); no device in the session</td></tr>
+		 * <tr><td>login</td><td>found</td>
+		 *     <td>as before, with the id verified</td></tr>
+		 * <tr><td>login</td><td>not found</td>
+		 *     <td>reject: please upgrade the client</td></tr>
+		 * </table>
+		 * <p>Rejections are thrown as SemanticException with a JSON message, replied as
+		 * MsgCode.exSession by {@link AnSession}.</p>
+		 *
+		 * @since 1.6.2
+		 */
+		public static final String registLogin = "regist_login";
 	}
 	
 	@AnsonCtor(base= {""} )
@@ -65,6 +104,14 @@ public class AnSessionReq extends AnsonBody {
 
 	String deviceId;
 	public String deviceId() { return deviceId; }
+
+	/**
+	 * The device name for {@link A#registLogin}, can be blank:
+	 * clients then show the device id instead.
+	 * @since 1.6.2
+	 */
+	String devname;
+	public String devname() { return devname; }
 
 	/**
 	 * Format login request message.
