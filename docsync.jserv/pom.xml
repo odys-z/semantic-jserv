@@ -10,7 +10,7 @@
   </parent>
 
   <artifactId>docsync.jserv</artifactId>
-  <version>0.3.6</version>
+  <version>0.3.7</version>
   <packaging>jar</packaging>
 
   <name>docsync.jserv</name>
@@ -58,7 +58,7 @@
 	<dependency>
 	    <groupId>io.github.odys-z</groupId>
 	    <artifactId>anclient.java</artifactId>
-	    <version>[0.5.25,)</version>
+	    <version>[0.5.27,)</version>
 	</dependency>
 
 	<dependency>
@@ -85,7 +85,7 @@
     <dependency>
     	<groupId>io.github.odys-z</groupId>
     	<artifactId>syndoc-lib</artifactId>
-    	<version>[0.5.25,)</version>
+    	<version>[0.5.26,)</version>
     	<scope>test</scope>
     </dependency>
   </dependencies>
