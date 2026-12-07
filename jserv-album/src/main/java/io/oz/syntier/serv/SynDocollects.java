@@ -52,7 +52,6 @@ import io.oz.album.peer.AlbumReq.A;
 import io.oz.album.AlbumFlags;
 import io.oz.album.peer.AlbumResp;
 import io.oz.album.peer.PhotoMeta;
-import io.oz.album.peer.Profiles;
 import io.oz.album.peer.SynDocollPort;
 import io.oz.jserv.docs.meta.DocOrgMeta;
 import io.oz.jserv.docs.syn.DocUser;
@@ -166,6 +165,7 @@ public class SynDocollects extends ServPort<AlbumReq> {
 		}
 	}
 
+	@SuppressWarnings("deprecation")
 	@Override
 	protected void onPost(AnsonMsg<AlbumReq> jmsg, HttpServletResponse resp)
 			throws ServletException, IOException, AnsonException, SemanticException {
@@ -194,16 +194,18 @@ public class SynDocollects extends ServPort<AlbumReq> {
 				if (userMeta == null)
 					userMeta = (JUserMeta) usr.meta();
 
-				Profiles prf = verifyProfiles(jmsg.body(0), usr, a);
+				verifyOrg(usr);
 
 				if (A.folder.equals(a))
 					rsp = folder(jmsg.body(0), usr);
 
+				// since 0.8.4, the profile is replied by the login, see DocUser#docProfile()
 				else if (A.getPrefs.equals(a))
-					rsp = profile(jmsg.body(0), usr, prf);
+					throw new SemanticException(
+						"Loading profiles after login (r/prefs) is no longer supported. Please upgrade the client.");
 
 				else if (A.stree.equals(a))
-					rsp = galleryTree(jmsg.body(0), usr, prf);
+					rsp = galleryTree(jmsg.body(0), usr);
 
 				else if (DocsReq.A.devices.equals(a))
 					rsp = devices(jmsg.body(0), usr);
@@ -284,30 +286,25 @@ public class SynDocollects extends ServPort<AlbumReq> {
 	}
 
 	/**
-	 * Generate user's profile - used at server side,
-	 * yet {@link IUser#profile()} is used for loading profile for client side.
+	 * Verify the session user belongs to an organization / family, which every request
+	 * to this port requires. The connection is the server side sys-conn.
 	 *
-	 * Connection used to verifiy the user id is overriden by server side sys-conn.
-	 * 
-	 * @param body
+	 * <p>Since 0.8.4, replacing verifyProfiles(), whose album Profiles is merged into
+	 * DocProfile, replied by the login. The check and its error are the same.</p>
+	 *
 	 * @param usr
-	 * @param a
-	 * @return profiles
-	 * @throws SemanticException
+	 * @throws SemanticException the user has no org
 	 * @throws SQLException
 	 * @throws TransException
 	 */
-	Profiles verifyProfiles(DocsReq body, IUser usr, String a)
-			throws SemanticException, SQLException, TransException {
+	void verifyOrg(IUser usr) throws SemanticException, SQLException, TransException {
 		JUserMeta m = (JUserMeta) usr.meta(sysconn);
 		DocOrgMeta orgMeta = new DocOrgMeta(sysconn);
 
 		AnResultset rs = ((AnResultset) st
 				.select(m.tbl, "u")
 				.je("u", orgMeta.tbl, "o", m.org, orgMeta.pk)
-				.col("u." + m.org).col(m.pk)
-				.col(orgMeta.album0, "album") 
-				.col(orgMeta.webNode)
+				.col("u." + m.org)
 				.whereEq(m.pk, usr.uid())
 				.rs(st.instancontxt(sysconn, usr))
 				.rs(0)).nxt();
@@ -316,10 +313,9 @@ public class SynDocollects extends ServPort<AlbumReq> {
 			throw new SemanticException(
 				"%s.org = null? To verify a user's profile requires the target user belongs to an organization / family.",
 				usr.uid());
-		return new Profiles(domx.synode, rs, m, "album", orgMeta.webNode);
 	}
 
-	AlbumResp galleryTree(AlbumReq jreq, IUser usr, Profiles prf)
+	AlbumResp galleryTree(AlbumReq jreq, IUser usr)
 			throws SQLException, TransException {
 
 		String conn = Connects.uri2conn(jreq.synuri);
@@ -350,45 +346,6 @@ public class SynDocollects extends ServPort<AlbumReq> {
 					.docTabl(meta.tbl))
 					.albumForest(lst);
 		}
-	}
-
-	/**
-	 * Get user's {@link Profiles}:<br>
-	 * 1. profile.home = [sys-main.db]/org.home <br>
-	 * 2. profile.webroot = [syn-doc.db]/syn_node.jserv(where synode = webroot), since 0.7.1<br>
-	 * ISSUE MERGE-WEBROOT, see Anclient/examples/example.slint/issues/i-2026-10-03.md<br>
-	 * @since 0.7.0
-	 * @deprecated since 0.8.4, merged into the reply of regist_login, see io.oz.jserv.docs.syn.DocUser#docProfile().
-	 * Only for clients before 0.7.6 (Android), which load it with r/prefs after login.
-	 * @param body request body
-	 * @param usr
-	 * @param prf
-	 * @return user's profile
-	 * @throws SemanticException
-	 * @throws TransException
-	 * @throws SQLException
-	 */
-	@Deprecated
-	AlbumResp profile(AlbumReq body, IUser usr, Profiles prf)
-			throws SemanticException, TransException, SQLException {
-
-		String conn = Connects.uri2conn(body.uri());
-		DocOrgMeta orgMeta = new DocOrgMeta(conn);
-
-		AnResultset rs = (AnResultset) st
-				.select(orgMeta.tbl)
-				.whereEq(orgMeta.pk, usr.orgId())
-				.rs(st.instancontxt(conn, usr))
-				.rs(0);
-
-		rs.beforeFirst().next();
-		String home  = rs.getString(orgMeta.homepage);
-		String webId = rs.getString(orgMeta.webNode);
-
-		return new AlbumResp().profiles(
-				new Profiles(home)
-				.webroot(eq(webId, domx.synode) ? settings.getLocalWebroot(this.cfg.https) : webId)
-				.servroot(domx.findJserv(st, domx.synode, usr)));
 	}
 
 	void checkDuplication(AlbumReq body, DocUser usr)

@@ -46,6 +46,11 @@ public class AlbumReq extends DocsReq {
 		/** Query client paths */
 		// public static final String selectSyncs = DocsReq.A.selectSyncs; // "r/syncflags";
 
+		/**
+		 * @deprecated since 0.8.4, the profile is replied by the login (regist_login),
+		 * see DocProfile. Kept for synodes to tell old clients to upgrade.
+		 */
+		@Deprecated
 		public static final String getPrefs = "r/prefs";
 
 //		public static final String sharingPolicy = "r/share-relat";

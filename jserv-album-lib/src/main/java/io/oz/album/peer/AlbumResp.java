@@ -29,9 +29,6 @@ public class AlbumResp extends DocsResp {
 		return this;
 	}
 
-	Profiles profils;
-	public Profiles profiles() { return profils; }
-
 	ArrayList<PhotoRec[]> photos;
 	public PhotoRec[] photos(int px) { return photos == null ? null : photos.get(px); }
 
@@ -137,11 +134,6 @@ public class AlbumResp extends DocsResp {
 		return this;
 	}
 	
-	public AlbumResp profiles(Profiles profiles) {
-		this.profils = profiles;
-		return this;
-	}
-
 	public DocsResp collect(String id) {
 		collectId = id;
 		return this;
