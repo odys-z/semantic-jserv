@@ -12,7 +12,6 @@
     <relativePath/>
   </parent>
 
-  <groupId>io.github.odys-z</groupId>
   <artifactId>jserv-album</artifactId>
   <!-- auto update token TASKS.PY/CONFIG --><version>0.8.3</version>
   <packaging>jar</packaging>
@@ -117,11 +116,13 @@
 		<artifactId>commons-daemon</artifactId>
 		<version>1.4.1</version>
 	</dependency>
+	<!-- 
 	<dependency>
 		<groupId>io.github.odys-z</groupId>
 		<artifactId>anclient.java</artifactId>
 		<version>0.5.24</version>
 	</dependency>
+	-->
 	
 	<dependency>
 		<groupId>io.github.odys-z</groupId>

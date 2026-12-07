@@ -9,7 +9,6 @@
     <relativePath/>
   </parent>
 
-  <groupId>io.github.odys-z</groupId>
   <artifactId>docsync.jserv</artifactId>
   <version>0.3.6</version>
   <packaging>jar</packaging>
