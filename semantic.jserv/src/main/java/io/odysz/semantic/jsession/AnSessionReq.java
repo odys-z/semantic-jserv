@@ -53,11 +53,11 @@ public class AnSessionReq extends AnsonBody {
 		 * <tr><td>regist_login</td><td>not found, prefix is this synode</td>
 		 *     <td>register a new device (this synode issued the id, so the row is gone)</td></tr>
 		 * <tr><td>regist_login</td><td>not found, prefix is another synode of the domain</td>
-		 *     <td>reject: device-not-synced, with synode0; the client may log in to synode0,
+		 *     <td>reject: DocsException.DeviceNotSynced, with synode0; the client may log in to synode0,
 		 *         or wait for synchronization</td></tr>
 		 * <tr><td>regist_login</td><td>not found, unknown or no prefix (old id)</td>
-		 *     <td>reject: the client tells the user to wait for synchronization, and
-		 *         registers again only on the user's choice</td></tr>
+		 *     <td>reject: DocsException.DeviceUnknown; the client tells the user to wait for
+		 *         synchronization, and registers again only on the user's choice</td></tr>
 		 * <tr><td>login</td><td>none</td>
 		 *     <td>as before (web clients); no device in the session</td></tr>
 		 * <tr><td>login</td><td>found</td>
@@ -69,8 +69,10 @@ public class AnSessionReq extends AnsonBody {
 		 * <tr><td>syn_login</td><td>none, synodeId instead</td>
 		 *     <td>accepted, no device checks; see {@link #synLogin}</td></tr>
 		 * </table>
-		 * <p>Rejections are thrown as SemanticException with a JSON message, replied as
-		 * MsgCode.exSession by {@link AnSession}.</p>
+		 * <p>Rejections of regist_login are thrown as DocsException with a code,
+		 * DeviceNotSynced, DeviceUnknown, DevnameUsed (or UpgradeClient), replied as
+		 * MsgCode.ext by {@link AnSession}, with the reasons in the ex block. Rejections of
+		 * login, to old clients, are plain messages, replied as MsgCode.exSession.</p>
 		 *
 		 * @since 1.6.2
 		 */

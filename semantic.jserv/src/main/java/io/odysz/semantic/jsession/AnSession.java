@@ -45,6 +45,7 @@ import io.odysz.semantic.DA.Connects;
 import io.odysz.semantic.jprotocol.AnsonHeader;
 import io.odysz.semantic.jprotocol.AnsonMsg;
 import io.odysz.semantic.jprotocol.AnsonMsg.MsgCode;
+import io.odysz.semantic.tier.docs.DocsException;
 import io.odysz.semantic.jprotocol.AnsonMsg.Port;
 import io.odysz.semantic.jserv.JRobot;
 import io.odysz.semantic.jserv.ServFlags;
@@ -431,6 +432,10 @@ public class AnSession extends ServPort<AnSessionReq> implements ISessionVerifie
 				}
 			}
 			else throw new SsException ("Session request not supported: request body is null");
+		} catch (DocsException e) {
+			// since 1.6.2, coded login rejections, e.g. DocsException.DeviceNotSynced,
+			// for clients to tell the user what to do, see AnSessionReq.A#registLogin
+			write(response, err(MsgCode.ext, e.ex().toBlock()).uri(connId));
 		} catch (SsException | TransException e) {
 			write(response, err(MsgCode.exSession, e.getMessage()).uri(connId));
 		} catch (Exception e) {

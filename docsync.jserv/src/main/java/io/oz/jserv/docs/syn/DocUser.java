@@ -19,6 +19,7 @@ import io.odysz.semantic.jsession.JUser.JUserMeta;
 import io.odysz.semantic.tier.docs.Device;
 import io.odysz.semantic.tier.docs.DeviceTableMeta;
 import io.odysz.semantic.tier.docs.DocProfile;
+import io.odysz.semantic.tier.docs.DocsException;
 import io.odysz.semantics.SemanticObject;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.meta.TableMeta;
@@ -252,7 +253,8 @@ public class DocUser extends SyncUser {
 	 * @param devid can be blank
 	 * @param devname can be blank, then clients show the device id
 	 * @return the device
-	 * @throws SemanticException with a json message, reason = device-not-synced | device-unknown | devname-used
+	 * @throws DocsException with code DocsException.DeviceNotSynced | DeviceUnknown | DevnameUsed,
+	 * replied by AnSession with MsgCode.ext
 	 */
 	Device registDevice(String devid, String devname) throws TransException, SQLException {
 
@@ -273,13 +275,9 @@ public class DocUser extends SyncUser {
 
 			String synode0 = issuer(devid);
 			if (synode0 == null)
-				throw new SemanticException(
-					"{\"reason\": \"device-unknown\", \"device\": \"%s\", \"domain\": \"%s\"}",
-					devid, devdomx.domain());
+				throw new DocsException(DocsException.DeviceUnknown, devid, devdomx.domain());
 			if (!eq(synode0, devdomx.synode))
-				throw new SemanticException(
-					"{\"reason\": \"device-not-synced\", \"device\": \"%s\", \"synode0\": \"%s\"}",
-					devid, synode0);
+				throw new DocsException(DocsException.DeviceNotSynced, devid, synode0);
 			// else issued here but the row is gone: register again
 		}
 
@@ -289,9 +287,7 @@ public class DocUser extends SyncUser {
 				if (eq(rs.getString(devm.owner), uid()))
 					// restore, e.g. the client's settings are lost
 					return new Device(rs.getString(devm.pk), rs.getString(devm.synoder), devname);
-				else throw new SemanticException(
-					"{\"reason\": \"devname-used\", \"devname\": \"%s\", \"org\": \"%s\"}",
-					devname, orgId());
+				else throw new DocsException(DocsException.DevnameUsed, devname, orgId());
 			}
 		}
 
