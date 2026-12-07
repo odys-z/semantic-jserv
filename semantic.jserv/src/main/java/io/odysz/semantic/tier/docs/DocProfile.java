@@ -12,6 +12,8 @@ public class DocProfile extends JProfile {
 	public String domain;
 	public String synode;
 	public Device device;
+	public String webroot;
+	public String servroot;
 
 	public DocProfile() { }
 }

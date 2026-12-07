@@ -358,6 +358,8 @@ public class SynDocollects extends ServPort<AlbumReq> {
 	 * 2. profile.webroot = [syn-doc.db]/syn_node.jserv(where synode = webroot), since 0.7.1<br>
 	 * ISSUE MERGE-WEBROOT, see Anclient/examples/example.slint/issues/i-2026-10-03.md<br>
 	 * @since 0.7.0
+	 * @deprecated since 0.8.4, merged into the reply of regist_login, see io.oz.jserv.docs.syn.DocUser#docProfile().
+	 * Only for clients before 0.7.6 (Android), which load it with r/prefs after login.
 	 * @param body request body
 	 * @param usr
 	 * @param prf
@@ -366,6 +368,7 @@ public class SynDocollects extends ServPort<AlbumReq> {
 	 * @throws TransException
 	 * @throws SQLException
 	 */
+	@Deprecated
 	AlbumResp profile(AlbumReq body, IUser usr, Profiles prf)
 			throws SemanticException, TransException, SQLException {
 

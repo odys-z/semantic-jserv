@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import io.odysz.anson.Anson;
 import io.odysz.common.AESHelper2;
 import io.odysz.module.rs.AnResultset;
+import io.odysz.semantic.DATranscxt;
 import io.odysz.semantic.jsession.AnSessionReq;
 import io.odysz.semantic.jsession.JUser.JUserMeta;
 import io.odysz.semantic.tier.docs.Device;
@@ -23,9 +24,9 @@ import io.odysz.semantics.IUser;
 import io.odysz.semantics.meta.TableMeta;
 import io.odysz.semantics.x.SemanticException;
 import io.odysz.transact.x.TransException;
+import io.oz.jserv.docs.meta.DocOrgMeta;
 import io.oz.syn.DBSynTransBuilder;
 import io.oz.syn.SyncUser;
-import io.oz.syn.SyndomContext;
 
 /**
  * Doc User, can only be created at server side.
@@ -119,11 +120,7 @@ public class DocUser extends SyncUser {
 						Device dev = registDevice(req.deviceId(), req.devname());
 						deviceId = dev.id;
 
-						profile = new DocProfile();
-						profile.orgId  = orgId();
-						profile.domain = devdomx.domain();
-						profile.synode = devdomx.synode;
-						profile.device = dev;
+						profile = docProfile(dev);
 					}
 					else verifyDevice(req.deviceId());
 				} catch (SQLException e) {
@@ -151,12 +148,14 @@ public class DocUser extends SyncUser {
 	// an id doesn't exist; other synodes can only tell it is not synchronized yet.
 
 	/**
-	 * The domain of this synode, whose doc_devices device logins check, see {@link #syndomx(SyndomContext)}.
+	 * The domain of this synode, whose doc_devices device logins check, see {@link #syndomx(SynDomanager)}.
 	 * Not SyncUser.domx, the domain a synode session locks for synchronizing.
 	 */
-	static SyndomContext devdomx;
+	static SynDomanager devdomx;
 	static DBSynTransBuilder devsynt;
 	static DeviceTableMeta devm;
+	/** For a_orgs (sys-conn) and syn_node (syn-conn), with explicit connections */
+	static DATranscxt devst;
 
 	/**
 	 * Set the domain for checking / registering devices when users log in.
@@ -166,16 +165,56 @@ public class DocUser extends SyncUser {
 	 * @param domx null to stop checking devices, e.g. at the end of a test
 	 * @throws Exception creating {@link DBSynTransBuilder} failed
 	 */
-	public static void syndomx(SyndomContext domx) throws Exception {
+	public static void syndomx(SynDomanager domx) throws Exception {
 		if (domx == null) {
 			DocUser.devdomx = null;
 			DocUser.devsynt = null;
 			DocUser.devm = null;
+			DocUser.devst = null;
 			return;
 		}
 		DocUser.devsynt = new DBSynTransBuilder(domx);
 		DocUser.devm = new DeviceTableMeta(domx.synconn);
+		DocUser.devst = new DATranscxt(null);
 		DocUser.devdomx = domx;
+	}
+
+	/**
+	 * The profile replied for regist_login, with what clients used to load with the album's
+	 * r/prefs request after login (since 0.3.7 merged into DocProfile):
+	 * <ul>
+	 * <li>home: the org's home page;</li>
+	 * <li>webroot: the album web root, the local one if the org's web node is this synode;</li>
+	 * <li>servroot: this synode's jserv.</li>
+	 * </ul>
+	 * @param dev
+	 * @return profile
+	 */
+	DocProfile docProfile(Device dev) throws TransException, SQLException {
+		DocProfile p = new DocProfile();
+		p.orgId  = orgId();
+		p.domain = devdomx.domain();
+		p.synode = devdomx.synode;
+		p.device = dev;
+
+		String sysconn = devdomx.syngleton.syncfg.sysconn;
+		DocOrgMeta orgm = new DocOrgMeta(sysconn);
+		AnResultset rs = ((AnResultset) devst
+				.select(orgm.tbl)
+				.cols(orgm.homepage, orgm.webNode)
+				.whereEq(orgm.pk, orgId())
+				.rs(devst.instancontxt(sysconn, this))
+				.rs(0))
+				.nxt();
+		if (rs != null) {
+			p.home = rs.getString(orgm.homepage);
+			String webnode = rs.getString(orgm.webNode);
+			p.webroot = eq(webnode, devdomx.synode)
+					? devdomx.syngleton.settings.getLocalWebroot(devdomx.syngleton.syncfg.https)
+					: webnode;
+		}
+		p.servroot = devdomx.findJserv(devst, devdomx.synode, this);
+		return p;
 	}
 
 	/**
