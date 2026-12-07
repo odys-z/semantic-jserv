@@ -971,8 +971,10 @@ public class SynssionPeer {
 	SessionClient loginWithUri(String jservroot, String myuid, String pswd, String device)
 			throws SemanticException, AnsonException, SsException, IOException {
 		// client = new SessionClient(jservroot, null)
+		// since 0.3.7, a synode logs in to peers with syn_login and its synode id,
+		// see AnSessionReq.A#synLogin
 		client = SessionClient
-				.loginWithUri(jservroot, clienturi, myuid, pswd, device);
+				.synLogin(jservroot, clienturi, myuid, pswd, device);
 		return client;
 	}
 

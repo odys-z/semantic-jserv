@@ -378,6 +378,10 @@ public class SynotierJettyApp implements Daemon {
 						.instanserver(webinf, cfg, admin, settings, config_xml)
 						.loadomains(cfg, new DocUser(admin));
 
+		// since 0.8.4, user logins check / register devices in the domain's doc_devices,
+		// see AnSessionReq.A#registLogin, DocUser#login()
+		DocUser.syndomx(synapp.syngleton.domanager(cfg.domain));
+
 		Utils.logi("------------ Starting %s ... --------------", synid);
 	
 		Syntities regists = Syntities.load(webinf, syntity_json, 

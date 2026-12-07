@@ -28,6 +28,12 @@ public class AnSessionReq extends AnsonBody {
 		public static final String ping = "ping";
 
 		/**
+		 * Log in from a synode to a peer synode, with {@link AnSessionReq#synodeId}, not a device id.
+		 * @since 1.6.2
+		 */
+		public static final String synLogin = "syn_login";
+
+		/**
 		 * Log in and register (or restore) the client device in one request.
 		 * Device clients (Android, desktop) use this act; web clients use {@link #login}.
 		 * The reply's profile is the login handler's subclass of {@link JProfile},
@@ -57,7 +63,11 @@ public class AnSessionReq extends AnsonBody {
 		 * <tr><td>login</td><td>found</td>
 		 *     <td>as before, with the id verified</td></tr>
 		 * <tr><td>login</td><td>not found</td>
-		 *     <td>reject: please upgrade the client</td></tr>
+		 *     <td>reject: please upgrade the client. This includes synodes before 1.6.2
+		 *         (jserv-album 0.8.4), which log in to peers with login; synodes of a domain
+		 *         must be upgraded together</td></tr>
+		 * <tr><td>syn_login</td><td>none, synodeId instead</td>
+		 *     <td>accepted, no device checks; see {@link #synLogin}</td></tr>
 		 * </table>
 		 * <p>Rejections are thrown as SemanticException with a JSON message, replied as
 		 * MsgCode.exSession by {@link AnSession}.</p>
@@ -105,6 +115,10 @@ public class AnSessionReq extends AnsonBody {
 	String deviceId;
 	public String deviceId() { return deviceId; }
 
+	/** * @since 1.6.2 */
+	String synodeId;
+	public String synodeId() { return synodeId; }
+
 	/**
 	 * The device name for {@link A#registLogin}, can be blank:
 	 * clients then show the device id instead.
@@ -123,16 +137,28 @@ public class AnSessionReq extends AnsonBody {
 	 * @return login request message
 	 */
 	public static AnsonMsg<AnSessionReq> formatLogin(String uid, String tk64, String iv64, String ... deviceId) {
+		return formatLoginAct(A.login, uid, tk64, iv64,
+				deviceId != null && deviceId.length > 0 ? deviceId[0] : null, null);
+	}
+
+	/** * @since 1.6.2 */
+	public static AnsonMsg<AnSessionReq> formatSynLogin(String uid, String tk64, String iv64, String synodeId) {
+		AnsonMsg<AnSessionReq> jmsg = formatLoginAct(A.synLogin, uid, tk64, iv64, null, null);
+		jmsg.body(0).synodeId = synodeId;
+		return jmsg;
+	}
+
+	public static AnsonMsg<AnSessionReq> formatLoginAct(String a, String uid, String tk64, String iv64,
+			String deviceId, String devname) {
 		AnsonMsg<AnSessionReq> jmsg = new AnsonMsg<AnSessionReq>(Port.session);
 
 		AnSessionReq itm = new AnSessionReq(jmsg);
 		itm.uid = uid;
-		itm.a("login");
+		itm.a(a);
 
 		itm.setup(uid, tk64, iv64);
-
-		if (deviceId != null && deviceId.length > 0)
-			itm.deviceId = deviceId[0];
+		itm.deviceId = deviceId;
+		itm.devname  = devname;
 
 		jmsg.body((AnsonBody)itm);
 		return jmsg;

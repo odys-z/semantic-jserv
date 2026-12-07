@@ -4,10 +4,8 @@ import static io.odysz.common.LangExt.eq;
 import static io.odysz.common.LangExt.f;
 import static io.odysz.common.LangExt.isNull;
 import static io.odysz.common.LangExt.isblank;
-import static io.odysz.common.LangExt.mustnonull;
 import static io.odysz.transact.sql.parts.condition.Funcall.count;
 import static io.odysz.transact.sql.parts.condition.Funcall.ifElse;
-import static io.odysz.transact.sql.parts.condition.Funcall.now;
 import static io.odysz.transact.sql.parts.condition.Funcall.sum;
 
 import java.io.IOException;
@@ -39,7 +37,6 @@ import io.odysz.semantic.tier.docs.DocsException;
 import io.odysz.semantic.tier.docs.DocsReq;
 import io.odysz.semantic.tier.docs.DocsResp;
 import io.odysz.semantic.tier.docs.FileStream;
-import io.odysz.semantic.util.DAHelper;
 import io.odysz.semantics.IUser;
 import io.odysz.semantics.SemanticObject;
 import io.odysz.semantics.x.SemanticException;
@@ -202,30 +199,12 @@ public class SynDocollects extends ServPort<AlbumReq> {
 				if (A.folder.equals(a))
 					rsp = folder(jmsg.body(0), usr);
 
-//				else if (A.insertPhoto.equals(a))
-//					rsp = createPhoto(jmsg.body(0), usr, prf);
-//				else if (A.del.equals(a))
-//					rsp = delPhoto(jmsg.body(0), usr, prf);
-//				else if (A.selectSyncs.equals(a))
-//					rsp = querySyncs(jmsg.body(0), usr, prf);
 				else if (A.getPrefs.equals(a))
 					rsp = profile(jmsg.body(0), usr, prf);
-
-//				else if (A.album.equals(a)) // what's the equivalent of Portfolio?
-//					rsp = album(jmsg.body(0), usr, prf);
 
 				else if (A.stree.equals(a))
 					rsp = galleryTree(jmsg.body(0), usr, prf);
 
-				//
-//				else if (DocsReq.A.blockStart.equals(a))
-//					rsp = startBlocks(jmsg.body(0), usr, prf);
-//				else if (DocsReq.A.blockUp.equals(a))
-//					rsp = uploadBlock(jmsg.body(0), usr);
-//				else if (DocsReq.A.blockEnd.equals(a))
-//					rsp = endBlock(jmsg.body(0), usr);
-//				else if (DocsReq.A.blockAbort.equals(a))
-//					rsp = abortBlock(jmsg.body(0), usr);
 				else if (DocsReq.A.devices.equals(a))
 					rsp = devices(jmsg.body(0), usr);
 				else if (DocsReq.A.checkDev.equals(a))
@@ -514,45 +493,15 @@ public class SynDocollects extends ServPort<AlbumReq> {
 					new Device(null, domx.synode, usr.deviceId()));
 	}
 	
-	DocsResp registDevice(DocsReq body, DocUser usr)
-			throws SemanticException, TransException, SQLException {
-		// enable this for Android 0.7.6
-		// musteq(body.device().org, usr.orgId());
-		mustnonull(body.device(), "Device object is null.");
-		mustnonull(body.device().devname, "Device name is empty!");
-
-		String conn = Connects.uri2conn(body.synuri);
-		DeviceTableMeta devMeta = new DeviceTableMeta(conn);
-		String devname =  body.device().devname;
-		String org = usr.orgId();
-
-		if (DAHelper.count(st, conn, devMeta.tbl, devMeta.devname, devname, devMeta.org, org) > 0) 
-			throw new SemanticException("Device,  %s, already exists in %s.", devname, org);
-
-		if (isblank(body.device().id)) {
-			SemanticObject result = (SemanticObject) synt
-				.insert(devMeta.tbl, usr)
-				.nv(devMeta.synoder, domx.synode)
-				.nv(devMeta.devname, body.device().devname)
-				.nv(devMeta.owner, usr.uid())
-				.nv(devMeta.cdate, now())
-				.nv(devMeta.org, usr.orgId())
-				.ins(synt.instancontxt());
-
-			String resulved = result.resulve(devMeta.tbl, devMeta.pk, -1);
-			return new DocsResp().device(
-					new Device(resulved, domx.synode, body.device().devname));
-		}
-		else {
-			synt.update(devMeta.tbl, usr)
-				.nv(devMeta.cdate, now())
-				.whereEq(devMeta.org, usr.orgId())
-				.whereEq(devMeta.pk, body.device().id)
-				.u(synt.instancontxt());
-
-			return new DocsResp().device(
-					new Device(body.device().id, domx.synode, body.device().devname));
-		}
+	/**
+	 * @deprecated since 0.8.4, devices are registered with
+	 * {@link io.odysz.semantic.jsession.AnSessionReq.A#registLogin}.
+	 * This only tells old clients to upgrade.
+	 */
+	@Deprecated
+	DocsResp registDevice(DocsReq body, DocUser usr) throws SemanticException {
+		throw new SemanticException(
+			"Registering devices this way is no longer supported. Please upgrade the client.");
 	}
 
 //	/**

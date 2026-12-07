@@ -6,6 +6,8 @@ import static io.odysz.common.LangExt.isNull;
 import static io.odysz.common.LangExt.notBlank;
 import static io.odysz.semantic.jsession.AnSessionReq.A.init;
 import static io.odysz.semantic.jsession.AnSessionReq.A.login;
+import static io.odysz.semantic.jsession.AnSessionReq.A.registLogin;
+import static io.odysz.semantic.jsession.AnSessionReq.A.synLogin;
 import static io.odysz.semantic.jsession.AnSessionReq.A.logout;
 import static io.odysz.semantic.jsession.AnSessionReq.A.ping;
 import static io.odysz.semantic.jsession.AnSessionReq.A.pswd;
@@ -292,7 +294,8 @@ public class AnSession extends ServPort<AnSessionReq> implements ISessionVerifie
 				// request-obj: {a: "login/logout", uid: "user-id", pswd: "uid-cipher-by-pswd", iv: "session-iv"}
 				AnSessionReq sessionBody = msg.body(0);
 				String a = sessionBody.a();
-				if (login.equals(a)) {
+				// login, device login, or synode-to-synode login; the user class handles the differences
+				if (login.equals(a) || registLogin.equals(a) || synLogin.equals(a)) {
 					IUser login = loadUser(sessionBody, connId);
 					if (login.login(sessionBody)) {
 						try {
