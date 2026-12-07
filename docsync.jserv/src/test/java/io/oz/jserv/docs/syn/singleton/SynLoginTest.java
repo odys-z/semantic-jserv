@@ -18,7 +18,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import io.odysz.jclient.SessionClient;
-import io.odysz.semantic.jserv.x.SsException;
 import io.odysz.semantic.tier.docs.DeviceTableMeta;
 import io.odysz.semantics.x.SemanticException;
 import io.oz.jserv.docs.syn.DocUser;
