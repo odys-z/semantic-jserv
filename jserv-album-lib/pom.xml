@@ -9,7 +9,7 @@
   </parent>
 
   <artifactId>syndoc-lib</artifactId>
-  <version>0.5.26</version>
+  <version>0.5.27</version>
   <name>Docsync.jserv Lib</name>
   <description>Album common lib for Android client and jserv</description>
   <url>https://odys-z.github.io</url>
