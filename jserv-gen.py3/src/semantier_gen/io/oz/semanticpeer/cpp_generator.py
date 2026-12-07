@@ -403,7 +403,7 @@ def gen_cpp_peer2(settings: PeerSettings) -> Path:
     with open(gen_pth, 'w') as gen:
         gen.writelines(start_header)
         for h in settings.cpp_include:
-            gen.writelines(f'#include <{h}>')
+            gen.writelines(f'#include <{h}>\n')
         gen.writelines('\n')
         gen.writelines(start_namespace)
 

@@ -40,3 +40,4 @@ proxy.back
 XDOWNLOAD.md
 tasks.upload.json
 .flattened-pom.xml
+dependency-reduced-pom.xml
