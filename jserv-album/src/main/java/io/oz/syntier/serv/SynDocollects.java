@@ -225,7 +225,7 @@ public class SynDocollects extends ServPort<AlbumReq> {
 				write(resp, ok(rsp).port(p));
 			}
 		} catch (DocsException e) {
-			write(resp, err(MsgCode.ext, e.ex().toBlock()));
+			write(resp, err(MsgCode.ext, e.toBlock()));
 		} catch (SemanticException e) {
 			write(resp, err(MsgCode.exSemantic, e.getMessage()));
 		} catch (SQLException | TransException e) {

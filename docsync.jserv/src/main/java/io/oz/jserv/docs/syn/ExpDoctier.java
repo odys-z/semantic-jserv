@@ -191,7 +191,7 @@ public class ExpDoctier extends ServPort<DocsReq> {
 				write(resp, ok(rsp.syndomain(domx.synode)));
 			}
 		} catch (DocsException e) {
-			write(resp, err(MsgCode.ext, e.ex().toBlock()));
+			write(resp, err(MsgCode.ext, e.toBlock()));
 		} catch (SemanticException e) {
 			write(resp, err(MsgCode.exSemantic, e.getMessage()));
 		} catch (SQLException | TransException e) {

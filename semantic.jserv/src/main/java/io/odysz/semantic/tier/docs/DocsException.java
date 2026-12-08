@@ -2,7 +2,6 @@ package io.odysz.semantic.tier.docs;
 
 import static io.odysz.common.LangExt.len;
 
-import io.odysz.semantics.SemanticObject;
 import io.odysz.semantics.x.SemanticException;
 
 public class DocsException extends SemanticException {
@@ -39,24 +38,51 @@ public class DocsException extends SemanticException {
 	public static final int DevnameUsed = 83;
 
 	/**
-	 * ex(new SemanticObject().put("code", code).put("reason", reason));
+	 * Arguments of the message shown to the user, e.g. [device id, synode0] for
+	 * {@link #DeviceNotSynced}.
+	 * @since 1.6.2
+	 */
+	protected String[] reasons;
+
+	/**
+	 * For antson's deserializing at clients, e.g. in HttpServClient.post().
+	 * @since 1.6.2
+	 */
+	public DocsException() {
+		super();
+	}
+
+	/**
+	 * Since 1.6.2, the code and reasons are fields of this exception, serialized
+	 * with {@link #toBlock(io.odysz.anson.JsonOpt...)}, instead of the ex object.
 	 * 
 	 * @param code, {@link #Succeed}, ...
 	 * @param reasons
 	 */
 	public DocsException(int code, String... reasons) {
 		super("Details in #ex field.");
-		ex(new SemanticObject()
-			.put("code", code)
-			.put("reasons", reasons));
+		this.excode  = code;
+		this.reasons = reasons;
 	}
 
+	/** @return {@link #excode()} */
 	public int code() {
-		return (int) ex().get("code");
+		return excode;
 	}
-	
+
+	public String[] reasons() {
+		return reasons == null ? new String[0] : reasons;
+	}
+
 	public String reason(int i) {
-		return ex().get("reasons") == null || i >= len((String[])ex().get("reasons")) ?
-				null : ((String[])ex().get("reasons"))[i];
+		return i < 0 || i >= len(reasons) ? null : reasons[i];
+	}
+
+	/**
+	 * Also for a deserialized exception, which has no message.
+	 */
+	@Override
+	public String getMessage() {
+		return String.format("DocsException %d: %s", excode, String.join(", ", reasons()));
 	}
 }

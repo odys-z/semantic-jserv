@@ -10,7 +10,7 @@
   </parent>
 
   <artifactId>semantic.jserv</artifactId>
-  <version>1.6.2</version>
+  <version>1.6.3</version>
   <packaging>jar</packaging>
 
   <name>semantic.jserv lib</name>
@@ -90,7 +90,7 @@
    	<dependency>
 	    <groupId>io.github.odys-z</groupId>
 	    <artifactId>semantic.DA</artifactId>
-	    <version>[1.5.33,2.0.0-SNAPSHOT)</version>
+	    <version>[1.5.34,2.0.0-SNAPSHOT)</version>
 	</dependency>
 
 	<!-- https://mvnrepository.com/artifact/org.xerial/sqlite-jdbc -->
