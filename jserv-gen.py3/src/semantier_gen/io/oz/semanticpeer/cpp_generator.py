@@ -41,22 +41,26 @@ def ent_ctors(ast: AnsonAst) -> List[str]:
     return ctorss
 
 def c_type(dataAnclass: str) -> str:
+    '''
+    'map<string, io.oz.anclient.app.DomainSettings' -> 'map<string, DomainSettings>'
+
+    Each type argument is mapped / shortened on its own. Shortening the whole
+    'string, io.oz.anclient.app.DomainSettings' would drop the map key type.
+    '''
+    def cpp_type(t: str) -> str:
+        t = t.strip()
+        if t in Primtypes.C20:   # e.g. java.lang.String
+            return Primtypes.C20[t]
+        t = t.split('.')[-1]     # the class name convention, io.oz.anclient.app.DomainSettings -> DomainSettings
+        return Primtypes.C20[t] if t in Primtypes.C20 else t
+
     def replace_cpp_type(typstr: str) -> str:
-        tss = re.split(r',\s*', typstr)
-        if len(tss) > 0:
-            for ix in range(len(tss)):
-                t = tss[ix]
-                tss[ix] = Primtypes.C20[t] if t in Primtypes.C20 else t
-        return ', '.join(tss)
+        return ', '.join(cpp_type(t) for t in re.split(r',\s*', typstr))
 
     typss = dataAnclass.split('<')
     end = ''
     for x in range(len(typss)):
-        t = typss[x].split('.')[-1]
-        # t = re.sub(r",\s*list", ", vector", t)
-        t = replace_cpp_type(t)
-
-        typss[x] = Primtypes.C20[t] if t in Primtypes.C20 else t
+        typss[x] = replace_cpp_type(typss[x])
         end = end + '>'
     return '<'.join(typss) + (end[:-1] if len(end) > 0 else '')
 

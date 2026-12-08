@@ -119,6 +119,9 @@ public class {2} extends {3} {{
 
             fields.append(self.field.format(jt, fn, f' = {fd["default"]}' if 'default' in fd else ''))
 
+        # no import for classes of the same package, e.g. map<string, io.oz.anclient.app.DomainSettings
+        imports = {i for i in imports if i.rpartition('.')[0] != pkg}
+
         return [self.package.format(pkg),
                 *[self.imports.format(i) for i in sorted(imports)],
                 self.class_decl.format(Path(astjson).name, ast.dataAnclass, ast.c_class(), base),
