@@ -1,6 +1,6 @@
 { "type"       : "io.odysz.reflect.PeerSettings",
   "tier_name"  : "synodesettings",
-  "ansons"     : ["appsettings.ast.json"],
+  "ansons"     : ["app-settings.ast.json"],
   "scopeEnums" : [],
   "javaEnums"  : [],
   "anRequests" : [],

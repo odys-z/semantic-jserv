@@ -1,20 +1,21 @@
 #!/bin/bash
+# Copies the ASTs of the tests (t_01 - t_04) into this folder, test/ast, which is git-ignored.
+# Run it here, in test/ast; the source repositories are siblings of semantic-jserv:
+#   ~/github/anclient.cmake/tests/ast
+#   ~/github/anclient/examples/example.slint/ast
+#
+# The expected files in test/expect follow these ASTs, e.g. t_02_semantier.hpp:
+# session-req has registLogin and devname, session-resp's profile is a pointer ("isptr").
 
-echo "copy ASTs from Anclient.cmake/tests/ast"
+cd "$(dirname "$0")"
 
-#SRCDIR="../../../../Anclient.cmake/tests/ast"
-#cp "${SRCDIR}/device.ast.json" .
-#cp "${SRCDIR}/docsreq.ast.json" .
-#cp "${SRCDIR}/docsresp.ast.json" .
-#cp "${SRCDIR}/echo2.ast.json" .
-#cp "${SRCDIR}/expsyncdoc.ast.json" .
-#cp "${SRCDIR}/heartbeat.ast.json" .
-#cp "${SRCDIR}/pageinf.ast.json" .
-#cp "${SRCDIR}/pathspage.ast.json" .
-#cp "${SRCDIR}/session-req.ast.json" .
-#cp "${SRCDIR}/session-resp.ast.json" .
-#cp "${SRCDIR}/synentity.ast.json" .
+SRCDIR="../../../../anclient.cmake/tests/ast"
+echo "copy ASTs from ${SRCDIR}"
+for a in echo2 heartbeat jprofile session-req session-resp \
+         pageinf device synentity pathspage expsyncdoc docsreq docsresp; do
+    cp "${SRCDIR}/${a}.ast.json" .
+done
 
 SRCDIR="../../../../anclient/examples/example.slint"
-echo "cp ${SRCDIR}/ast/wsport.ast.json" .
-echo "cp ${SRCDIR}/tests/settings/gen-wsport.json" ../settings/t_04-gen-wsport.json
+echo "copy ASTs from ${SRCDIR}/ast"
+cp "${SRCDIR}/ast/wsport.ast.json" .

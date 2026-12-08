@@ -68,13 +68,23 @@ def c_type(dataAnclass: str) -> str:
 # e.g. DocsReq.blockSeq / limit / reset, sends garbage from the stack to the peers.
 _cpp_scalars = {'int', 'long', 'float', 'double', 'bool'}
 
+def is_ptr(fd: dict) -> bool:
+    '''
+    Whether an AST field is a pointer, "isptr": "true", e.g. AnSessionResp.profile,
+    a shared_ptr<JProfile> which can hold a DocProfile (polymorphism, see Anson.cmake 0.1.6).
+    '''
+    return str(fd.get('isptr', 'false')).lower() == 'true'
+
 def class_fields(asts: dict[str, AnsonAst], ast: AnsonAst) -> List[str]:
     fields = []
 
     for fn, fd in ast.fields.items():
         data_anclass = fd['dataAnclass']
         ctype = c_type(data_anclass)
-        fields.append(f'    {ctype} {fn}{"{}" if ctype in _cpp_scalars else ""};\n')
+        if is_ptr(fd):
+            fields.append(f'    shared_ptr<{ctype}> {fn};\n')
+        else:
+            fields.append(f'    {ctype} {fn}{"{}" if ctype in _cpp_scalars else ""};\n')
 
     return fields
 
@@ -298,6 +308,7 @@ class AnsonLines:
         *ctx->asts, {}::_type_, map <string, AnsonField> {{
 '''
     anson_field: str = '        {{"{}", {{.dataAnclass="{}"}} }},\n'
+    anson_ptr_field: str = '        {{"{}", {{.dataAnclass="{}", .isptr="true"}} }},\n'
     '''
     {"scopeEnums", {.dataAnclass = "list<string"}},
     {"cpp_gen", {.dataAnclass = "string"}}
@@ -327,6 +338,14 @@ class AnsonLines:
     entt_data = '''
         .data<&anson::{0}::{1}>("{1}")'''
 
+    # for a slot shared_ptr<T> (a field, a list element, or a map value) to hold this class, see Anson.cmake 0.1.6
+    create_ptr = '''
+        .func<+[](const anson::{0}& inst) {{ return std::make_shared<anson::{0}>(inst); }}>("create_ptr")'''
+
+    ptr_conv = '''
+    register_ptr_conv<anson::{0}, {1}>();
+'''
+
     def cppcode(self, asts: dict[str, AnsonAst], ast: AnsonAst, caller: List[tuple]) -> List[str]:
         load_func = f'register_{ast.c_class().lower()}Ast'
         caller.append(('register_', load_func))
@@ -337,13 +356,16 @@ class AnsonLines:
                 '};\n\n',
 
                 self.inline_static + self.regist_anson.format(load_func, ast.c_class(), ast.c_base()),
-                *[self.anson_field.format(fn, f['dataAnclass']) for fn, f in ast.fields.items()],
+                *[(self.anson_ptr_field if is_ptr(f) else self.anson_field).format(fn, f['dataAnclass'])
+                  for fn, f in ast.fields.items()],
                 '       });\n',
                 self.entt_facotry.format(ast.c_class(), ast.c_base()),
                 *ent_ctors(ast),
 
                 *[self.entt_data.format(ast.c_class(), fn) for fn, _ in ast.fields.items()],
+                self.create_ptr.format(ast.c_class()),
                 '\n        ;\n',
+                self.ptr_conv.format(ast.c_class(), ast.c_base()),
 
                 field_getter0.format(ast.c_class()),
                 *[field_getif.format(fn) for fn, _ in ast.fields.items()],

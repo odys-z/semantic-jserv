@@ -15,6 +15,6 @@ class GenSemantierTest(TestCase):
 
         gen_peers(settings, ast_folder= testpath + '/ast')
 
-        with (open('../../anson.cmake/src/io/odysz/gen/semantier.hpp', 'r') as f,
+        with (open(testpath + '/expect/t_02_semantier.hpp', 'r') as f,
               open(settings.cpp_gen, 'r') as e):
             self.assertEqual(e.readlines(), f.readlines())
