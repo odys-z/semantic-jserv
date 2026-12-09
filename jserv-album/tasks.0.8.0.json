@@ -4,7 +4,7 @@
   "apk_ver"      : "0.7.6",
   "html_jar_v"   : "0.2.3",
   "web_ver"      : "0.4.7",
-  "desktop_ver"  : "0.1.2",
+  "desktop_ver"  : "0.1.3",
   "ipcagent_ver" : "0.2.1",
   "web_inf_dir"  : "src/main/webapp/WEB-INF-0.8",
   "jre_release"  : "../../JRE-Mirror/temurin17-binaries/jdk-17.0.17+10/bins/OpenJDK17U-jre_x64_windows_hotspot_17.0.17_10.zip",
