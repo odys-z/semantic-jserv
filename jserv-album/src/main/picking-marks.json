@@ -25,6 +25,7 @@
     "JSON-PICKING-0.8.2 desktop/settings/app-settings.json#market_name": "antson/semantics.py3/src/semanticshare/io/oz/anclient/app.py",
     "JSON-PICKING-0.8.2 desktop/settings/app-settings.json#centralPswd": "antson/semantics.py3/src/semanticshare/io/odysz/jclient.py",
     "JSON-PICKING-0.8.2 desktop/settings/app-settings.json#regiserv": "antson/semantics.py3/src/semanticshare/io/odysz/jclient.py",
-    "JSON-PICKING-0.8.2 desktop/settings/app-settings.json#device": "antson/semantics.py3/src/semanticshare/io/odysz/jclient.py"
+    "JSON-PICKING-0.8.2 desktop/settings/app-settings.json#device": "antson/semantics.py3/src/semanticshare/io/odysz/jclient.py",
+    "JSON-PICKING-0.8.4 desktop/settings/app-settings.json#devname": "antson/semantics.py3/src/semanticshare/io/oz/anclient/app.py"
   }
 }
