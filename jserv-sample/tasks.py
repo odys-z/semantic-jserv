@@ -122,7 +122,7 @@ def build(c: Context, deploy: str = 'tasks.json'):
 
 @task(help={'target': 'package folder, default tasks.json/package_dir',
             'require': 'maven version range of jserv-sample (the pom), e.g. "[1.5.9,)"'})
-def package(c: Context, deploy: str = 'tasks.json', target: str = None, require: str = None):
+def package(c: Context, deploy: str = 'tasks.json', target: str = '../../anclient.cmake/tests/jsample', require: str = None):
     ver = pom_version()
     if require and not mvn.in_range(ver, mvn.parse_range(require)):
         raise Exit(f'[package] jserv-sample {ver} is not in the required range {require}.', code=1)
