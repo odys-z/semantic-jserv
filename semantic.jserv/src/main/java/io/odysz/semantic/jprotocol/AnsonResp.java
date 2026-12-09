@@ -10,6 +10,7 @@ import io.odysz.anson.Anson;
 import io.odysz.anson.AnsonException;
 import io.odysz.module.rs.AnResultset;
 import io.odysz.semantics.SemanticObject;
+import io.odysz.semantics.x.SemanticException;
 
 import static io.odysz.common.LangExt.isblank;
 
@@ -22,6 +23,14 @@ public class AnsonResp extends AnsonBody {
 	protected String m;
 	protected ArrayList<AnResultset> rs;
 	protected HashMap<String, Object> map;
+
+	/**
+	 * The exception rejecting the request, e.g. a DocsException of regist_login,
+	 * serialized with its type, so that clients rebuild it with the reply, see ServPort#errx().
+	 * The message is also in {@link #m}, with {@link #ex_note}, for clients not knowing this field.
+	 * @since 1.6.4
+	 */
+	protected SemanticException ex;
 
 	public AnsonResp() {
 		super(null, null);
@@ -42,6 +51,31 @@ public class AnsonResp extends AnsonBody {
 	}
 
 	public String msg() { return m; }
+
+	/**
+	 * @return the exception rejecting the request, null if none
+	 * @since 1.6.4
+	 */
+	public SemanticException ex() { return ex; }
+
+	/**
+	 * Appended to {@link #m} when {@link #ex} is written, for clients not reading {@link #ex}.
+	 * @since 1.6.4
+	 */
+	public static final String ex_note =
+			"[The exception is in AnsonResp.ex, read by clients of semantic.jserv 1.6.4 or later.]";
+
+	/**
+	 * @param e the exception rejecting the request, also setting {@link #m} with its message,
+	 * followed by {@link #ex_note}
+	 * @return this
+	 * @since 1.6.4
+	 */
+	public AnsonResp ex(SemanticException e) {
+		this.ex = e;
+		this.m = e == null ? null : new String(Anson.escape(e.getMessage() + "\n" + ex_note));
+		return this;
+	}
 
 	/**
 	 * @since 1.4.35 

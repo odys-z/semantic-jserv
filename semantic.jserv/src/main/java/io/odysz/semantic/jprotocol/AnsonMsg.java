@@ -312,4 +312,16 @@ public class AnsonMsg <T extends AnsonBody> extends Anson {
 			this.body = new ArrayList<T>();
 		this.body.addAll((Collection<? extends T>) synrep);
 	}
+
+	/**
+	 * @since 1.6.4
+	 * @param ssInf
+	 * @param act
+	 * @return this
+	 */
+	public AnsonMsg<T> header(SessionInf ssInf, String[] act) {
+		header(ssInf);
+		header.act(act);
+		return this;
+	}
 }

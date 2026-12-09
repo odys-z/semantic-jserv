@@ -71,8 +71,9 @@ public class AnSessionReq extends AnsonBody {
 		 * </table>
 		 * <p>Rejections of regist_login are thrown as DocsException with a code,
 		 * DeviceNotSynced, DeviceUnknown, DevnameUsed (or UpgradeClient), replied as
-		 * MsgCode.ext by {@link AnSession}, with the reasons in the ex block. Rejections of
-		 * login, to old clients, are plain messages, replied as MsgCode.exSession.</p>
+		 * MsgCode.ext by {@link AnSession}, with the exception in AnsonResp.ex (since 1.6.4,
+		 * ServPort#errx()). Rejections of login, to old clients, are SemanticExceptions,
+		 * replied as MsgCode.exSession, also in AnsonResp.ex.</p>
 		 *
 		 * @since 1.6.2
 		 */

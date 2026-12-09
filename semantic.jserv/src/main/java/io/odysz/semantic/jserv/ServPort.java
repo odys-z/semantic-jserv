@@ -363,6 +363,19 @@ public abstract class ServPort<T extends AnsonBody> extends HttpServlet {
 		return msg.body(bd);
 	}
 	
+	/**
+	 * An error reply carrying the exception, AnsonResp.ex, which clients rebuild with its type
+	 * when deserializing the reply, e.g. a DocsException with its excode and reasons.
+	 * @param code e.g. MsgCode.ext
+	 * @param e
+	 * @return the reply
+	 * @since 1.6.4
+	 */
+	protected AnsonMsg<AnsonResp> errx(MsgCode code, SemanticException e) {
+		AnsonMsg<AnsonResp> msg = new AnsonMsg<AnsonResp>(p, code);
+		return msg.body(new AnsonResp(msg).ex(e));
+	}
+
 	abstract protected void onGet(AnsonMsg<T> msg, HttpServletResponse resp)
 			throws ServletException, IOException, AnsonException, SemanticException;
 

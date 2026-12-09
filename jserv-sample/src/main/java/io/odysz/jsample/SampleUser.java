@@ -1,8 +1,10 @@
 package io.odysz.jsample;
 
+import io.odysz.semantic.jsession.AnSessionReq;
 import io.odysz.semantic.jsession.JProfile;
 import io.odysz.semantic.jsession.JUser;
 import io.odysz.semantics.meta.TableMeta;
+import io.odysz.semantic.tier.docs.DocsException;
 import io.odysz.semantics.x.SemanticException;
 import io.odysz.transact.x.TransException;
 
@@ -34,9 +36,22 @@ public class SampleUser extends JUser {
 		return new SampleUserMeta();
 	}
 
+	/**
+	 * The device id of which regist_login is rejected with a DocsException (DeviceUnknown),
+	 * the same as DocUser's, for clients' tests of the exception in replies, AnsonResp.ex.
+	 * @since 1.5.10
+	 */
+	public static final String unknownDevice = "jsample.unknown-device";
+
 	@Override
 	public boolean login(Object reqObj) throws TransException {
-		return super.login(reqObj);
+		boolean ok = super.login(reqObj);
+		if (ok && reqObj instanceof AnSessionReq) {
+			AnSessionReq req = (AnSessionReq) reqObj;
+			if (AnSessionReq.A.registLogin.equals(req.a()) && unknownDevice.equals(req.deviceId()))
+				throw new DocsException(DocsException.DeviceUnknown, req.deviceId(), "jsample");
+		}
+		return ok;
 	}
 
 	/**

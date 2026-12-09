@@ -433,7 +433,9 @@ public class AnSession extends ServPort<AnSessionReq> implements ISessionVerifie
 			}
 			else throw new SsException ("Session request not supported: request body is null");
 		} catch (DocsException e) {
-			write(response, err(MsgCode.ext, e.toBlock()).uri(connId));
+			write(response, errx(MsgCode.ext, e).uri(connId));
+		} catch (SemanticException e) {
+			write(response, errx(MsgCode.exSemantic, e).uri(connId));
 		} catch (SsException | TransException e) {
 			write(response, err(MsgCode.exSession, e.getMessage()).uri(connId));
 		} catch (Exception e) {
