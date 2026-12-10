@@ -16,7 +16,7 @@ _independent = bool(_tasks & {'github-head', 'gh-release'})
 
 # install-py-local is the task that installs / upgrades these packages, so don't require them before it runs.
 if 'install-py-local' not in _tasks:
-    requir_pkg("anson.py3", "0.6.14")
+    requir_pkg("anson.py3", "0.6.15")
     requir_pkg("semantics.py3", "0.6.28")
 
 if 'install-py-local' not in _tasks and not _independent:
@@ -34,9 +34,9 @@ if 'install-py-local' not in _tasks and not _independent:
 if 'install-maven-local' not in _tasks and not _independent:
     mvn.requir_installed("io.github.odys-z:antson", "[1.2.1,)")
     mvn.requir_installed("io.github.odys-z:anclient.java", "[0.5.25,)")
-    mvn.requir_installed("io.github.odys-z:semantic.jserv", "[1.6.1,)")
+    mvn.requir_installed("io.github.odys-z:semantic.jserv", "[1.6.4,)")
     mvn.requir_installed("io.github.odys-z:docsync.jserv", "[0.3.6,)")
-    mvn.requir_installed("io.github.odys-z:doctree.jserv", "[0.1.7,)")  # semantic-doc, not published yet
+    mvn.requir_installed("io.github.odys-z:doctree.jserv", "[0.1.7,)")
     mvn.requir_installed("io.github.odys-z:html-web", "[0.2.3,)")
     mvn.requir_installed("io.github.odys-z:ws-agent", "[0.2.1,)")
 
