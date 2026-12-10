@@ -16,8 +16,8 @@ _independent = bool(_tasks & {'github-head', 'gh-release'})
 
 # install-py-local is the task that installs / upgrades these packages, so don't require them before it runs.
 if 'install-py-local' not in _tasks:
-    requir_pkg("anson.py3", "0.6.14") # gzip2() excludes by the paths in the package; toFile() writes LF
-    requir_pkg("semantics.py3", "0.6.26") # SynodeTask.upgrader_name(); WebAssets, WebConfig.startHandlers; SynodeTask.github, gitprjs {github}, link-json, ver_synodepy3, pkg_res(), github_release, PkgResources.load(); io.oz.syn.dbpicks, IGNORE-PICKING- marks
+    requir_pkg("anson.py3", "0.6.14")
+    requir_pkg("semantics.py3", "0.6.28")
 
 if 'install-py-local' not in _tasks and not _independent:
     requir_pkg("anclient.py3", "0.2.8")
@@ -309,12 +309,18 @@ DEV-OPS: a fixed path, so no host.json is packed for the apk link.
 '''
 
 
+def android_on(android: bool = False) -> bool:
+    '''
+    Whether the apk (album-android) is built, packed and pushed: the task json's build_android (default
+    false), or --android of the task, which turns it on for this run (taskcfg is loaded).
+    '''
+    if android:
+        taskcfg.build_android = True
+    return taskcfg.build_android
+
+
 def android_ignored(what: str):
-    '''
-    The android (album-android) build is disabled by default; the tasks build, package, config and
-    run-scps take --android to enable it.
-    '''
-    print(f'[android] ignored: {what} (enable with --android)')
+    print(f'[android] ignored: {what} (enable with --android, or "build_android": true in the task json)')
 
 
 def config_private_files(android: bool = False):
@@ -342,6 +348,7 @@ def config_private_files(android: bool = False):
 @task
 def config(c: Context, deploy: str = 'tasks.json', android: bool = False):
     validate(c, deploy)
+    android = android_on(android)
 
     print(f'--------------    configuration   ------------------')
     print(f'-- synode version: {taskcfg.version} --'),
@@ -600,7 +607,7 @@ def install_py_local(c: Context, venv_build: str = None, deploy: str = 'tasks.cl
 
 
 @task
-def build(c: Context, deploy: str = 'tasks.json'):
+def build(c: Context, deploy: str = 'tasks.json', android: bool = False):
     '''
     Build with build commands.
     - desktop app
@@ -614,7 +621,9 @@ def build(c: Context, deploy: str = 'tasks.json'):
         Utils.warn(f"[ERROR] Configure file for deploying doesn't exist: {deploy}")
         return
 
-    android :bool = taskcfg.build_android if taskcfg else False
+    if taskcfg is None:
+        taskcfg = cast(SynodeTask, Anson.from_file(deploy))
+    android = android_on(android)
     config(c, deploy, android=android)
 
     # DEV-OPS: the org registered in the deploy config's central, which building supposes is running
@@ -785,17 +794,19 @@ def pth_packagedir(taskconfig: SynodeTask = None) -> Path:
 
 
 @task
-def package(c: Context, deploy: str = 'tasks.json'):
+def package(c: Context, deploy: str = 'tasks.json', android: bool = False):
     """
     Create a ZIP file.
     
     Args:
         c: Invoke Context object for running commands.
         zip: Name of the output ZIP file.
+        android: also copy the apk into package_dir, disabled by default
     """
     global  taskcfg
     if taskcfg is None:
         taskcfg = cast(SynodeTask, Anson.from_file(deploy))
+    android = android_on(android)
 
     create_volume(c)
 
@@ -976,7 +987,7 @@ def package(c: Context, deploy: str = 'tasks.json'):
         else:
             print("[*** TODO *** 0.8.0]  skip building & packaging desktop-posix")
 
-        if taskcfg.build_android:
+        if android:
             Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
         else:
             android_ignored(f'{taskcfg.get_apk_name()} into {taskcfg.package_dir}')
@@ -991,11 +1002,12 @@ def package(c: Context, deploy: str = 'tasks.json'):
 
 
 @task
-def run_scps(c: Context, deploy:str = 'task.json'):
+def run_scps(c: Context, deploy:str = 'task.json', android: bool = False):
     '''
     Run taskcfg.deploy_cmds and taskcfg.deploy_scps.
     :param c:
     :param deploy: default is 'task.json', where the scp commands are configured.
+    :param android: also push the apk, see android_on()
     '''
     print('--------------   run-scps  ------------------')
     global taskcfg
@@ -1009,10 +1021,10 @@ def run_scps(c: Context, deploy:str = 'task.json'):
     ok, err = taskcfg.run_deploycmds(c)
     print(f"Run deploy_cmds, ok: {ok}, error: {err}")
 
+    # the apk is listed only if build_android (SynodeTask.dist_assets())
+    if not android_on(android):
+        android_ignored(f'scp {taskcfg.get_apk_name()}')
     assets = taskcfg.dist_assets()
-    # if not taskcfg.build_android:
-    #     android_ignored(f'scp {taskcfg.get_apk_name()}')
-    #     assets = [a for a in assets if a.name != taskcfg.get_apk_name()]
 
     for asset in assets:
         taskcfg.run_deployscps(str(asset))
@@ -1022,7 +1034,7 @@ def run_scps(c: Context, deploy:str = 'task.json'):
 
 
 @task
-def make(c: Context, deploy: str = 'tasks.json', gpg: str = None):
+def make(c: Context, deploy: str = 'tasks.json', gpg: str = None, android: bool = False):
     '''
     call build & package (no post-scp of deploy).
     This task is for separating python 3.9 for build & packaging;
@@ -1034,14 +1046,14 @@ def make(c: Context, deploy: str = 'tasks.json', gpg: str = None):
     global taskcfg
     taskcfg = cast(SynodeTask, Anson.from_file(deploy))
     clean(c)
-    build(c, deploy=deploy, android=taskcfg.build_andoroid)
-    package(c, deploy=deploy, android=taskcfg.build_andoroid)
+    build(c, deploy=deploy, android=android)
+    package(c, deploy=deploy, android=android)
 
 
 @task
-def deploy(c: Context, deploy: str = 'tasks.json', gpg: str = None):
-    make(c, deploy=deploy, gpg=gpg, android=taskcfg.build_android)
-    run_scps(c, deploy=deploy, android=taskcfg.build_android)
+def deploy(c: Context, deploy: str = 'tasks.json', gpg: str = None, android: bool = False):
+    make(c, deploy=deploy, gpg=gpg, android=android)
+    run_scps(c, deploy=deploy, android=android)
     print(f'Deployed: {deploy}, central task: {taskcfg.git_prj("registry-central")} ...')
 
 

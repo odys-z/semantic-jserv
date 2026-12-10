@@ -3,6 +3,8 @@
   "version"      : "0.8.4",
   "ver_synodepy3": "0.8.6",
   "apk_ver"      : "0.7.5",
+  "build_android": true,
+  "//build_android": "synode-package.yml checks the apk is built",
   "html_jar_v"   : "0.2.3",
   "web_ver"      : "0.4.7",
   "desktop_ver"  : "0.1.2",
