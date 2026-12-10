@@ -51,24 +51,6 @@ from anson.io.odysz.anson import Anson
 
 version_pattern = '[0-9\\.]+'
 
-# synode.json
-re_market_id     = '\"market_id\"\\s*:\\s*\"[^"]*\"'
-re_central_iport = '\"central_iport\"\\s*:\\s*\"[^"]*\"'
-re_central_path  = '\"central_path\"\\s*:\\s*\"[^\"]*\"'
-
-re_mirror_path_deprecated = lambda lang_id: '\"{lang}\"\\s*:\\s*{{\\s*\"jre_mirror\"\\s*:\\s*\"[^\"]*\"'.format(lang=lang_id) 
-'''
-"en": { "jre_mirror": "value to be replaced"}
-ISSUE: regex is to be replaced with Anson's deserialize and serialize.
-'''
-re_mirror_path = lambda lang_id: '\"jre_mirror.{lang}.re\"\\s*:\\s*\"[^\"]*\"'.format(lang=lang_id) 
-
-# settings.json
-re_central_pswd  = '\"centralPswd\"\\s*:\\s*\"[^\"]*\"'
-re_install_key   = '\"installkey\"\\s*:\\s*\"[^\"]*\"'
-re_webport       = '\"webport\"\\s*:\\s*[0-9]+'
-re_jserv_port    = '\"port\"\\s*:\\s*\\d+'
-
 taskcfg = cast(SynodeTask, None)
 
 # DEV-OPS: NO MARKET INFO IN A DISTRIBUTION PACKAGE (2026-12-02, Portfolio 0.8.4)
@@ -130,7 +112,7 @@ def validate(c: Context, deploy: str = 'tasks.0.8.0.json'):
     '''
     Validate central settings & set JAVA_HOME.
     '''
-    print(f'--------------    validate   ------------------')
+    print('--------------    validate   ------------------')
     global taskcfg
     if taskcfg is None:
         taskcfg = cast(SynodeTask, Anson.from_file(deploy))
@@ -350,8 +332,8 @@ def config(c: Context, deploy: str = 'tasks.json', android: bool = False):
     validate(c, deploy)
     android = android_on(android)
 
-    print(f'--------------    configuration   ------------------')
-    print(f'-- synode version: {taskcfg.version} --'),
+    print('--------------    configuration   ------------------')
+    print(f'-- synode version: {taskcfg.version} --')
 
     version_file = 'pom.xml'
     Utils.update_patterns(version_file, {
@@ -400,13 +382,6 @@ def config(c: Context, deploy: str = 'tasks.json', android: bool = False):
     # DEV-OPS: the market info of synode.py3 and the package, made only here
     config_market()
 
-    # ipc-agent.jar
-    version_file = 'pom.xml'
-    Utils.update_patterns(version_file, {
-        f'<!-- auto update token TASKS.PY/CONFIG --><version>{version_pattern}</version>':
-            f'<!-- auto update token TASKS.PY/CONFIG --><version>{taskcfg.version}</version>',
-    })
-
 
 @task
 def clean(c: Context):
@@ -415,8 +390,8 @@ def clean(c: Context):
 
     for item in os.listdir(taskcfg.package_dir):
         item_path = os.path.join(taskcfg.package_dir, item)
-        print('cleaning', item_path, taskcfg.zip_name())
-        if item_path == taskcfg.zip_name():
+        if item == taskcfg.zip_name():
+            print('cleaning', item_path)
             if os.path.isfile(item_path):
                 os.unlink(item_path)
             elif os.path.isdir(item_path):
@@ -655,15 +630,12 @@ def build(c: Context, deploy: str = 'tasks.json', android: bool = False):
             '''
             Get ws-agent/target/ws-agent-#.#.#.jar fullpath.
             '''
-            global taskcfg
             return os.path.join(wsagent, 'target', f'ws-agent-{taskcfg.ipcagent_ver}.jar')
 
         def desk_dist_res_dir() -> str:
-            global taskcfg
             return os.path.join(desktop, taskcfg.desktop_dist_dir, 'res')
 
         def desk_res_dir() -> str:
-            global taskcfg
             return os.path.join(desktop, 'tests', 'res')
 
         def cp_only(jar: str, res: str):
@@ -723,44 +695,6 @@ def build(c: Context, deploy: str = 'tasks.json', android: bool = False):
         [synode_py, cmd_build_synodepy3],
     ])
 
-    # buildcmds = [
-    #     # desktop
-    #     # - desktop.ipc-agent
-    #     [wsagent, 'mvn clean compile package -DskipTests'],
-    #     # - desktop.ext, app-settings.json -> dist; create the desktop setting here is necessary for standalone clients
-    #     #   POSIX 0.8.4: no desktop, neither built nor packaged (package() packs it on Windows only)
-    #     *([[desktop, f'invoke shallow-pack --deploy={absdeploy}'],
-    #        ['.', cmd_cp_wsagent_jar]] # issue: gitprjs['album-wsagent'] cannot be undstand by slint/tasks.py
-    #       if os.name == 'nt' else []),
-
-    #     # apk
-    #     ['.', f'rm -f {web_dist}/res-vol/portfolio-*.apk'],
-    #     # JAVA_HOME is set in validate(). POSIX: not built, a placeholder is touched below
-    #     *([[taskcfg.git_prj('album-android'), 'gradlew.bat assembleRelease']] if os.name == 'nt' else []),
-
-    #     ['.', f'cp -f {taskcfg.get_gradleprj_apk()} {web_dist}/res-vol/{taskcfg.get_apk_name()}' \
-    #             if os.name == 'nt' else f'touch {web_dist}/res-vol/portfolio-{taskcfg.apk_ver}.apk' ], # TODO build apk in Linux...
-
-    #     # both builds of album-web (webpack.config.js): [name].min.js, [name].prod.min.js, with .gz and .map;
-    #     # all the chunks: entries, vendor-*, lazy pages (doctree, story) and webpack's unnamed chunks (_*),
-    #     # so a chunk the builds no longer emit is not packed (webpack-assets.json lists the emitted ones)
-    #     [f'{web_dist}', 'rm -f *.min.js *.min.js.gz *.min.js.map *.min.js.map.gz webpack-assets.json report.html'],
-    #     [sdoc_src, 'npm run pack'],
-    #     [web_root, 'npm run install-semantic-doc'],
-    #     # [sdoc_src, f'"{sys.executable}" diff-anclient.py --check'],
-    #     # [os.path.dirname(web_root), f'"{sys.executable}" diff-anclient.py {os.path.basename(web_root)} --check'],
-    #     [web_root, 'webpack'],
-
-    #     [web_dist, updateApkRes],
-    #     ['.', f'cat {web_dist}/{taskcfg.host_json}'],
-
-    #     #
-    #     ['.', 'mvn clean compile package -DskipTests'],
-    #     [taskcfg.git_prj('html-service'), 'mvn clean compile package'],
-
-    #     [synode_py, cmd_build_synodepy3],
-    # ]
-
     print('--------------  build  ------------------')
     for pth, cmd in buildcmds:
         print('****************************************************************************')
@@ -782,12 +716,11 @@ def build(c: Context, deploy: str = 'tasks.json', android: bool = False):
 
 
 def pth_packagedir(taskconfig: SynodeTask = None) -> Path:
-    global taskcfg
     if taskconfig is None:
         taskconfig = taskcfg
 
     if taskconfig is None:
-        warn("No task configure can be found")
+        Utils.warn("No task configure can be found")
         sys.exit(-1)
 
     return Path(taskconfig.package_dir) / taskconfig.zip_name()
@@ -1001,6 +934,21 @@ def package(c: Context, deploy: str = 'tasks.json', android: bool = False):
         raise
 
 
+def check_dist_assets(cfg: SynodeTask) -> list:
+    '''
+    The packages to push or upload, SynodeTask.dist_assets(), which package() must have made: stops,
+    listing the missing ones, before anything is pushed or uploaded.
+    :return: the packages
+    '''
+    assets = cfg.dist_assets()
+    missing = [str(a) for a in assets if not a.is_file()]
+    if missing:
+        Utils.warn('Packages not found in {}, run make / package first (nothing is pushed or uploaded):\n  {}',
+                   cfg.package_dir, '\n  '.join(missing))
+        sys.exit(-1)
+    return assets
+
+
 @task
 def run_scps(c: Context, deploy:str = 'task.json', android: bool = False):
     '''
@@ -1014,23 +962,31 @@ def run_scps(c: Context, deploy:str = 'task.json', android: bool = False):
     if taskcfg is None:
         taskcfg = cast(SynodeTask, Anson.from_file(deploy))
 
-    if taskcfg.deploy_scps:
-        requir_pkg('paramiko')
-        requir_pkg('scp')
+    if LangExt.len(getattr(taskcfg, 'deploy_cmds', None)) > 0:
+        ok, err = taskcfg.run_deploycmds(c)
+        print(f"Run deploy_cmds, ok: {ok}, error: {err}")
+    else:
+        print('No deploy_cmds configured.')
 
-    ok, err = taskcfg.run_deploycmds(c)
-    print(f"Run deploy_cmds, ok: {ok}, error: {err}")
+    scps = getattr(taskcfg, 'deploy_scps', None) or []
+    if not scps:
+        print('No deploy_scps configured, nothing is pushed.')
+        return
+
+    requir_pkg('paramiko')
+    requir_pkg('scp')
 
     # the apk is listed only if build_android (SynodeTask.dist_assets())
     if not android_on(android):
         android_ignored(f'scp {taskcfg.get_apk_name()}')
-    assets = taskcfg.dist_assets()
+    assets = check_dist_assets(taskcfg)
 
     for asset in assets:
         taskcfg.run_deployscps(str(asset))
 
     print('', sep='\n')
-    print(f"Run deploy_scps, {len(assets)} packages copied.")
+    print(f"Run deploy_scps, {len(assets)} packages pushed to {', '.join(f'{s.user}@{s.host}:{s.remote_dir}' for s in scps)}:",
+          *[f'  {a}' for a in assets], sep='\n')
 
 
 @task
@@ -1114,16 +1070,16 @@ def github_head(c: Context, deploy: str = 'tasks.closed-test.json'):
 
 
 @task
-def github_release(c: Context, deploy: str = 'tasks.json', dry_run: bool = False, no_proxy: bool = True):
+def github_release(c: Context, deploy: str = 'tasks.closed-test.json', dry_run: bool = False, no_proxy: bool = True):
     '''
     Upload the built packages (SynodeTask.dist_assets()) to the GitHub release configured in the
     task json's github_release (none configured: not uploaded), with gh (GitHub CLI).
     Run after make / package. Independent of the build environment.
 
     :: bash
-        inv gh-release --deploy=tasks.pm-king.json --dry-run
-        inv gh-release --deploy=tasks.pm-king.json
-        inv gh-release --deploy=tasks.pm-king.json --no-proxy
+        inv gh-release --deploy=tasks.closed-test.json --dry-run
+        inv gh-release --deploy=tasks.closed-test.json
+        inv gh-release --deploy=tasks.closed-test.json --no-proxy
     ..
 
     The proxy is the first configured of "https_proxy" in ~/.tasksrc.json, $HTTPS_PROXY,
@@ -1135,6 +1091,9 @@ def github_release(c: Context, deploy: str = 'tasks.json', dry_run: bool = False
     :param no_proxy: connect directly, not using any proxy
     '''
     cfg = cast(SynodeTask, Anson.from_file(deploy))
+    if not cfg.build_android:
+        android_ignored(f'uploading {cfg.get_apk_name()}')
+    check_dist_assets(cfg)
     if cfg.gh_upload(dry_run=dry_run, no_proxy=no_proxy) != 0:
         sys.exit(-1)
     if not dry_run:
