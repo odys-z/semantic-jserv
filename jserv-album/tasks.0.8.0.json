@@ -11,6 +11,7 @@
   "jre_name"     : "x64_windows",
   "java_home"    : "$JAVA_HOME",
   "host_json"    : "private/host.json",
+  "build_android": false,
   "download_root": "http://10.10.1.1:1984/portfolio-0.8 deprecated, use github_release",
   "vol_files"    : {"volume": ["jserv-main.db", "doc-jserv.db"]},
   "vol_resource" : {"volume": "volume/*"},
