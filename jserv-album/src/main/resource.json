@@ -32,5 +32,6 @@
       "market_name": ["market_name"],
       "centralPswd": ["centralPswd"],
       "regiserv": ["regiserv"],
-      "device": ["device"], "devname": ["devname"]}}
+      "device": ["device"],
+      "devname": ["devname"]}}
 }
