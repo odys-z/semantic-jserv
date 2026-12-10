@@ -309,11 +309,23 @@ DEV-OPS: a fixed path, so no host.json is packed for the apk link.
 '''
 
 
-def config_private_files():
+def android_ignored(what: str):
+    '''
+    The android (album-android) build is disabled by default; the tasks build, package, config and
+    run-scps take --android to enable it.
+    '''
+    print(f'[android] ignored: {what} (enable with --android)')
+
+
+def config_private_files(android: bool = False):
     '''
     [Temp solution: Violate dev-op] Create missing file for ci-test as some files can have sensitive info.
     DEV-OPS: product.xml (the apk's product servers) is still compiled into the apk.
     '''
+    if not android:
+        android_ignored('product.xml')
+        return
+
     jserv = f'http://127.0.0.1:{taskcfg.deploy.jserv_port}/jserv-album'
     landing = f'http://127.0.0.1:{taskcfg.deploy.web_port}'
 
@@ -328,7 +340,7 @@ def config_private_files():
 
 
 @task
-def config(c: Context, deploy: str = 'tasks.json'):
+def config(c: Context, deploy: str = 'tasks.json', android: bool = False):
     validate(c, deploy)
 
     print(f'--------------    configuration   ------------------')
@@ -351,10 +363,13 @@ def config(c: Context, deploy: str = 'tasks.json'):
         f'@set jar_ver={version_pattern}': f'@set jar_ver={taskcfg.html_jar_v}'})
 
     # apk
-    version_file = taskcfg.git_prj('album-android', 'build.gradle')
-    Utils.update_patterns(version_file, {
-        f"app_ver = '{version_pattern}'": f"app_ver = '{taskcfg.apk_ver}'"
-    })
+    if android:
+        version_file = taskcfg.git_prj('album-android', 'build.gradle')
+        Utils.update_patterns(version_file, {
+            f"app_ver = '{version_pattern}'": f"app_ver = '{taskcfg.apk_ver}'"
+        })
+    else:
+        android_ignored('build.gradle app_ver')
 
     synode_settings: AppSettings = cast(AppSettings, Anson.from_file(
         Path(taskcfg.web_inf_dir) / 'settings.github.json'))
@@ -373,7 +388,7 @@ def config(c: Context, deploy: str = 'tasks.json'):
 
     # files of the clients not committed (market info), made of their committed templates if missing
     # (e.g. in the CI), with this deploy config's ports; a machine's own files are kept
-    config_private_files()
+    config_private_files(android)
 
     # DEV-OPS: the market info of synode.py3 and the package, made only here
     config_market()
@@ -591,6 +606,7 @@ def build(c: Context, deploy: str = 'tasks.json'):
     - desktop app
     invoke shallo-pack, replace att-setings.json with invoke pack-settings, wsport = ...
     :param c: context
+    :param android: also build the apk (album-android), disabled by default
     '''
     global taskcfg
 
@@ -598,7 +614,8 @@ def build(c: Context, deploy: str = 'tasks.json'):
         Utils.warn(f"[ERROR] Configure file for deploying doesn't exist: {deploy}")
         return
 
-    config(c, deploy)
+    android :bool = taskcfg.build_android if taskcfg else False
+    config(c, deploy, android=android)
 
     # DEV-OPS: the org registered in the deploy config's central, which building supposes is running
     register_org()
@@ -669,17 +686,21 @@ def build(c: Context, deploy: str = 'tasks.json'):
         buildcmds.extend([
             [desktop, f'invoke shallow-pack --deploy={absdeploy}'],
             ['.', cmd_cp_wsagent_jar],
-            [taskcfg.git_prj('album-android'), 'gradlew.bat assembleRelease']
+        ])
+
+    if android:
+        buildcmds.extend([
+            [taskcfg.git_prj('album-android'), 'gradlew.bat assembleRelease' if os.name == 'nt' else
+                                               './gradlew assembleRelease'],  # bash: . is not on PATH
+            # the apk the synode shares (its /share page's link and QR code), at a fixed path, which the synode
+            # writes into its host.json at start (io.oz.syntier.serv.WebsrvLocalExposer.shared_apk); the
+            # release's apk keeps its version in its name (package(), get_apk_name())
+            ['.', f'cp -f {taskcfg.get_gradleprj_apk()} {web_dist}/{shared_apk}'],
         ])
     else:
-        buildcmds.append([taskcfg.git_prj('album-android'), './gradlew assembleRelease'])  # bash: . is not on PATH
+        android_ignored(f'gradlew assembleRelease, {web_dist}/{shared_apk}')
 
     buildcmds.extend([
-        # the apk the synode shares (its /share page's link and QR code), at a fixed path, which the synode
-        # writes into its host.json at start (io.oz.syntier.serv.WebsrvLocalExposer.shared_apk); the
-        # release's apk keeps its version in its name (package(), get_apk_name())
-        ['.', f'cp -f {taskcfg.get_gradleprj_apk()} {web_dist}/{shared_apk}'],
-
         [f'{web_dist}', 'rm -f *.min.js *.min.js.gz *.min.js.map *.min.js.map.gz webpack-assets.json report.html'],
         [sdoc_src, 'npm run pack'],
         [web_root, 'npm run install-semantic-doc'],
@@ -955,7 +976,10 @@ def package(c: Context, deploy: str = 'tasks.json'):
         else:
             print("[*** TODO *** 0.8.0]  skip building & packaging desktop-posix")
 
-        Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
+        if taskcfg.build_android:
+            Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
+        else:
+            android_ignored(f'{taskcfg.get_apk_name()} into {taskcfg.package_dir}')
 
         if os.name == 'nt': # Linux: synode.py3 from PyPI
             Utils.copy_anyway(f'{synode_py}/dist/upgrade.exe', taskcfg.get_upgrader(), log=True)
@@ -986,6 +1010,10 @@ def run_scps(c: Context, deploy:str = 'task.json'):
     print(f"Run deploy_cmds, ok: {ok}, error: {err}")
 
     assets = taskcfg.dist_assets()
+    # if not taskcfg.build_android:
+    #     android_ignored(f'scp {taskcfg.get_apk_name()}')
+    #     assets = [a for a in assets if a.name != taskcfg.get_apk_name()]
+
     for asset in assets:
         taskcfg.run_deployscps(str(asset))
 
@@ -1006,14 +1034,14 @@ def make(c: Context, deploy: str = 'tasks.json', gpg: str = None):
     global taskcfg
     taskcfg = cast(SynodeTask, Anson.from_file(deploy))
     clean(c)
-    build(c, deploy=deploy)
-    package(c, deploy=deploy)
+    build(c, deploy=deploy, android=taskcfg.build_andoroid)
+    package(c, deploy=deploy, android=taskcfg.build_andoroid)
 
 
 @task
 def deploy(c: Context, deploy: str = 'tasks.json', gpg: str = None):
-    make(c, deploy=deploy, gpg=gpg)
-    run_scps(c, deploy=deploy)
+    make(c, deploy=deploy, gpg=gpg, android=taskcfg.build_android)
+    run_scps(c, deploy=deploy, android=taskcfg.build_android)
     print(f'Deployed: {deploy}, central task: {taskcfg.git_prj("registry-central")} ...')
 
 
