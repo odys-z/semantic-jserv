@@ -213,10 +213,15 @@ def start_desktop(folder: str = '.') -> Optional[subprocess.Popen]:
 
 def _desktop_shortcut(script: str, synid: str, folder: str) -> Optional[str]:
     """
-    Run <folder>/desktop/<script>.bat (.sh), generated with the desktop (Anclient/examples/example.slint,
-    tasks.py shallow-pack, from app/setup/*.templ), for the synode synid: the environment variables
-    PORTFOLIO_SYNODE and PORTFOLIO_VENV (the venv setup-cli runs in, if any) carry the arguments,
-    which keeps a CJK synode id or path intact from here, through cmd, to PowerShell.
+    Run <folder>/desktop/[script].bat (.sh), generated with the desktop shortcut  
+    to Anclient/examples/example.slint, from app/setup/*.templ.
+    For the synode synid: the environment variables<pre>
+        PORTFOLIO_SYNODE and
+        PORTFOLIO_VENV (the venv setup-cli runs in, if any) carry the arguments,</pre>
+    which keeps a CJK synode id or path intact through cmd, to PowerShell.
+
+    :param: script i.e. "create-shortcut" + '.bat' if Windows else '.sh'
+    :param: folder the install folder
     :return: None if the desktop is not packaged; otherwise the script's output.
     :raise OSError: if the script is missing or fails.
     """

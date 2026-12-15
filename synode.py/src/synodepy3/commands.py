@@ -356,7 +356,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
         for u, st in restart_sysunits(cast(Sudo, sudo), units, ask=False).items():
             print(f'{u}: {st}')
 
-    # 7. the desktop, bound to this synode (the fixed layout, one desktop per synode, <install>/desktop),
+    # 6. the desktop, bound to this synode (the fixed layout, one desktop per synode, <install>/desktop),
     #    so that its volume button is enabled. To be removed with the binding.
     if unpacked and desktop_exe() is not None:
         try:
