@@ -17,7 +17,7 @@ _independent = bool(_tasks & {'github-head', 'gh-release'})
 # install-py-local is the task that installs / upgrades these packages, so don't require them before it runs.
 if 'install-py-local' not in _tasks:
     requir_pkg("anson.py3", "0.6.15")
-    requir_pkg("semantics.py3", "0.6.28")
+    requir_pkg("semantics.py3", "0.6.29")
 
 if 'install-py-local' not in _tasks and not _independent:
     requir_pkg("anclient.py3", "0.2.8")
@@ -604,14 +604,16 @@ def build(c: Context, deploy: str = 'tasks.json', android: bool = False):
     # DEV-OPS: the org registered in the deploy config's central, which building supposes is running
     register_org()
 
-    absdeploy = Path(deploy).absolute()
-    web_root = taskcfg.git_prj('album-web')
-    web_dist = Path(web_root) / pkg_web_dist
-    desktop = taskcfg.git_prj('album-desktop')
-    wsagent = taskcfg.git_prj('album-wsagent')
-    synode_py = taskcfg.git_prj('synode.py')
+    absdeploy  = Path(deploy).absolute()
+    web_root   = taskcfg.git_prj('album-web')
+    web_dist   = Path(web_root) / pkg_web_dist
+    desktop    = taskcfg.git_prj('album-desktop')
+    wsagent    = taskcfg.git_prj('album-wsagent')
+    synode_py  = taskcfg.git_prj('synode.py')
     # semantic-doc/src, the doc-tree editor's source, beside doctree.jserv
-    sdoc_src = os.path.normpath(os.path.join(taskcfg.git_prj('doctree.jserv'), '..', 'src'))
+    # sdoc_src   = os.path.normpath(os.path.join(taskcfg.git_prj('doctree.jserv'), '..', 'src'))
+    sdoc_editor= taskcfg.git_prj('semantic-doc.ts')
+    upd_portal = taskcfg.git_prj('update-portal')
 
     def cmd_build_synodepy3() -> str:
         """
@@ -683,10 +685,10 @@ def build(c: Context, deploy: str = 'tasks.json', android: bool = False):
 
     buildcmds.extend([
         [f'{web_dist}', 'rm -f *.min.js *.min.js.gz *.min.js.map *.min.js.map.gz webpack-assets.json report.html'],
-        [sdoc_src, 'npm run pack'],
+        [sdoc_editor, 'npm run pack'],
+        [upd_portal, 'npm run build'], # semantic-doc/update-portal/dist -> web-dist/update/*
         [web_root, 'npm run install-semantic-doc'],
         [web_root, 'webpack'],
-
 
         #
         ['.', 'mvn clean compile package -DskipTests'],
@@ -758,8 +760,9 @@ def package(c: Context, deploy: str = 'tasks.json', android: bool = False):
     zip = taskcfg.zip_name()
 
     html_target = taskcfg.git_prj('html-service', 'target')
-    synode_py = taskcfg.git_prj('synode.py')
-    desktop = taskcfg.git_prj('album-desktop')
+    synode_py   = taskcfg.git_prj('synode.py')
+    desktop     = taskcfg.git_prj('album-desktop')
+    update_list = taskcfg.git_prj('update-portal', 'dist')
 
     def gen_readme() -> str:
         """
@@ -828,6 +831,7 @@ def package(c: Context, deploy: str = 'tasks.json', android: bool = False):
         "res": f"{synode_py}/src/synodepy3/res/*",
 
         pkg_web_dist: f'{taskcfg.git_prj("album-web")}/{pkg_web_dist}/*',
+        f'{pkg_web_dist}/update': f'{update_list}/*', # ISSUE 0.8.4: This 'update' is a const string in semantic-doc/doctree.jserv
 
         # the doc template made by semantic-doc/src/make-template.py, in its folder named by its id
         f'{sdoc_template_root}/{sdoc_template_id()}': f'{sdoc_template_src}/*',

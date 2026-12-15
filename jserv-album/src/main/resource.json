@@ -6,7 +6,7 @@
     "synode.py": "bin/synode_py3-0.8.6-py3-none-any.whl"},
   "versions": {
     "jar_ver": "0.8.4",
-    "web_ver": "0.4.7",
+    "web_ver": "0.4.8",
     "html_srver": "0.2.3",
     "synodepy3": "0.8.6"},
   "upgrade_from": {"min": "0.8.0"},
