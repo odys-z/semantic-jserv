@@ -68,7 +68,7 @@ import io.oz.jserv.docs.syn.singleton.Syngleton;
 import io.oz.sdoc.puck.ResPublisher;
 import io.oz.sdoc.rst.HtmlBuilder;
 import io.oz.sdoc.tier.DoctreeTier;
-import io.oz.sdoc.docx.RstreeDBHelper;
+import io.oz.sdoc.docx.Rstree;
 import io.oz.sdoc.docx.DocxWalker;
 import io.oz.sdoc.tier.Doctree206Serv;
 import io.oz.syn.DBSynTransBuilder;
@@ -394,7 +394,7 @@ public class SynotierJettyApp implements Daemon {
 		// semantic-doc's doc-tree tier, and its resources (pictures) for the editor, reading its working copy
 		DoctreeTier doctree = new DoctreeTier(SynDocollPort.doctree)
 				// an earlier version's doctree.db is upgraded with the package's picking list, <install>/bin/doctree-picks.json
-				.conn(RstreeDBHelper.connect(webinf, settings.volume, synid,
+				.conn(Rstree.connect(webinf, settings.volume, synid,
 						Paths.get(webinf).toAbsolutePath().normalize().getParent().resolve("bin").resolve(doctreepicks).toString()),
 					synid)
 				// the album, h_photos: the docx files to import, and the stories' media, by their records
