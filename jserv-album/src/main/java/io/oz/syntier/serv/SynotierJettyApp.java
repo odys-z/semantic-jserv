@@ -395,7 +395,9 @@ public class SynotierJettyApp implements Daemon {
 		DoctreeTier doctree = new DoctreeTier(SynDocollPort.doctree)
 				// an earlier version's doctree.db is upgraded with the package's picking list, <install>/bin/doctree-picks.json
 				.conn(Rstree.connect(webinf, settings.volume, synid,
-						Paths.get(webinf).toAbsolutePath().normalize().getParent().resolve("bin").resolve(doctreepicks).toString()),
+						Paths.get(webinf).toAbsolutePath().normalize().getParent().resolve("bin").resolve(doctreepicks).toString(),
+						// the html files are recorded in the volume, as h_photos.uri (ef2.0)
+						"$" + settings.vol_name),
 					synid)
 				// the album, h_photos: the docx files to import, and the stories' media, by their records
 				.importer(new DocRef().docm(new PhotoMeta(cfg.synconn)), DocxWalker::blocks)

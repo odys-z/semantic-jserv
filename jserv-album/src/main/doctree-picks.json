@@ -21,5 +21,13 @@
       "mark": "DB-PICKING-0.8.2 oz_autoseq:s_docnodes.nid",
       "tabl": "oz_autoseq", "key": ["sid"],
       "nvs": [["sid", "s_docnodes.nid"], ["seq", "0"], ["remarks", "by DoctreeDBUpgrade"]] }
+  ],
+  "uris": [
+    { "type": "io.oz.syn.dbpicks.DbUriPick",
+      "mark": "DB-PICKING-0.8.5 s_docs.htmlUri",
+      "tabl": "s_docs", "col": "htmlUri" },
+    { "type": "io.oz.syn.dbpicks.DbUriPick",
+      "mark": "DB-PICKING-0.8.5 s_stories.htmlUri",
+      "tabl": "s_stories", "col": "htmlUri" }
   ]
 }

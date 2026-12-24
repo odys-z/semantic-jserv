@@ -17,9 +17,10 @@ _independent = bool(_tasks & {'github-head', 'gh-release'})
 # install-py-local is the task that installs / upgrades these packages, so don't require them before it runs.
 if 'install-py-local' not in _tasks:
     requir_pkg("anson.py3", "0.6.15")
-    requir_pkg("semantics.py3", "0.6.29")
+    requir_pkg("semantics.py3", "0.6.28")
 
 if 'install-py-local' not in _tasks and not _independent:
+    requir_pkg("semantics.py3", "0.6.29")
     requir_pkg("anclient.py3", "0.2.8")
     requir_pkg("build")               # by synode.py
     requir_pkg("pyinstaller")         # by synode.py

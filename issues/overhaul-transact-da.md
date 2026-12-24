@@ -23,6 +23,7 @@ To add one: the next number, what's wrong, how it's worked around, the evidence.
 | 10 | A replaced doc gets a new synuid, references to it are lost | DA, sync engine | design | a modified doc is a new edition |
 | 11 | A renamed record's file isn't found | DA | function | **fixed** 2026-12-16, semantic.DA 1.5.35 |
 | 12 | Paths are resolved by environment variables, which the caller doesn't own | transact | design | settings.json's value is set over the system's |
+| 13 | Opening a connection with an upgrade is done above the DA layer | DA | design | doctree.jserv `Rstree.connect()` |
 
 ## Ext-files: #1 - #6, #11, #12
 
@@ -185,7 +186,7 @@ caller gives the mounts, and semantic.transact only looks up there:
   (semantic.transact); `AbsConnect`, `Connects`, `Syntities`, `DocRef` (semantic.DA); `BlockChain`, `AppSettings`
   (semantic-jserv); `DocResHelper`, `Rstree` (doctree.jserv); `HtmlServer` (html-service).
 
-## Semantics: #7 - #9
+## Semantics: #7 - #9, #13
 
 ### #7 `ShFullpath2` keeps a null fullpath given by `values()`
 
@@ -201,6 +202,37 @@ transaction, reshaping the sub tree. Until then rows are provided depth first.
 
 `initConfigs()` goes on with a broken or missing semantics; a table without its handlers is written with no
 keys or paths. Worked around: `Rstree.checkSemantics()` (doctree.jserv) checks those it needs.
+
+### #13 Opening a connection with an upgrade is done above the DA layer
+
+Raised by Ody, 2026-12-24: semantic.DA is the data access layer, it manages data access. doctree.jserv's
+`Rstree.connect()` actually extends it: opening the connection gives it a chance to upgrade the db. It's a
+patched function, to be moved into semantic.DA.
+
+What `Rstree.connect(webinf, volume, synode, picks, volroot)` does today, all for one sqlite file:
+
+    the db path            by name convention, <volume>/doctree.db (no connects.xml entry)
+    the picking list       DbPicks.load(picks): picks, inits, uris (io.oz.syn.dbpicks, doctree.jserv)
+    upgrade                DoctreeDBUpgrade.upgrade(): copy the tables if the columns differ, backup
+                           DoctreeDBUpgrade.uris(): absolute paths -> $VOLUME_HOME/... (DB-PICKING-0.8.5)
+    register               Connects.addSqlite(conn, dbpath, smtcs)            (semantic.DA, already)
+    report                 an upgrade error is kept, the synode starts, setup() answers why
+
+Only the last but one is in semantic.DA. The rest is generic: any table described by a `SemanticTableMeta` with
+a picking list can be upgraded the same way, e.g. the synode's own dbs (doc-jserv.db, jserv-main.db) by
+docsync.jserv, which has no such step.
+
+The direction:
+
+    Connects.addSqlite(conn, dbpath, smtcs, upgrade)      // semantic.DA
+        upgrade = new DbUpgrade(picks, metas...)           // the picking list's types, the copying, the backup
+        opened -> upgrade.run(conn) -> registered; a failure is kept for the connection, not thrown
+
+- `io.oz.syn.dbpicks` (`DbPicks`, `DbPick`, `DbInitRow`, `DbLogic`, `DbUriPick`) and `DoctreeDBUpgrade` move
+  from doctree.jserv to semantic.DA; doctree.jserv only gives its metas and its picking list's path.
+- `DbUriPick` (#12): the conversion needs the volume's variable, to be the VFS' mount, not an env var.
+- Python's twin, semantics.py3 `dbpicks.py`, stays as it is: it only checks the marks.
+- Tests: `DoctreeDBUpgradeTest`, `MoveVolumeTest`, `DbPicksTest` (doctree.jserv) move with it.
 
 ## Sync engine: #10
 
