@@ -212,9 +212,10 @@ patched function, to be moved into semantic.DA.
 What `Rstree.connect(webinf, volume, synode, picks, volroot)` does today, all for one sqlite file:
 
     the db path            by name convention, <volume>/doctree.db (no connects.xml entry)
-    the picking list       DbPicks.load(picks): picks, inits, uris (io.oz.syn.dbpicks, doctree.jserv)
-    upgrade                DoctreeDBUpgrade.upgrade(): copy the tables if the columns differ, backup
-                           DoctreeDBUpgrade.uris(): absolute paths -> $VOLUME_HOME/... (DB-PICKING-0.8.5)
+    the picking list       DbPicks.load(picks): picks, inits (io.oz.syn.dbpicks, doctree.jserv)
+    upgrade                DoctreeDBUpgrade.upgrade(): copy the tables if the columns differ, or if a pick's
+                           values are to be converted (DbPick.conv, e.g. volume-uri: absolute paths ->
+                           $VOLUME_HOME/..., DB-PICKING-0.8.5); backup, then the new file swapped in
     register               Connects.addSqlite(conn, dbpath, smtcs)            (semantic.DA, already)
     report                 an upgrade error is kept, the synode starts, setup() answers why
 
@@ -228,9 +229,11 @@ The direction:
         upgrade = new DbUpgrade(picks, metas...)           // the picking list's types, the copying, the backup
         opened -> upgrade.run(conn) -> registered; a failure is kept for the connection, not thrown
 
-- `io.oz.syn.dbpicks` (`DbPicks`, `DbPick`, `DbInitRow`, `DbLogic`, `DbUriPick`) and `DoctreeDBUpgrade` move
-  from doctree.jserv to semantic.DA; doctree.jserv only gives its metas and its picking list's path.
-- `DbUriPick` (#12): the conversion needs the volume's variable, to be the VFS' mount, not an env var.
+- `io.oz.syn.dbpicks` (`DbPicks`, `DbPick`, `DbInitRow`, `DbLogic`) and `DoctreeDBUpgrade` move from
+  doctree.jserv to semantic.DA; doctree.jserv only gives its metas and its picking list's path.
+- `DbPick.conv` (#12): the volume-uri conversion needs the volume's variable, to be the VFS' mount, not an env var.
+- Only the metas' tables are copied: any other table in the file is dropped, with a warning. Fine for
+  doctree.db, but a generic upgrade must copy, or refuse, tables it doesn't know.
 - Python's twin, semantics.py3 `dbpicks.py`, stays as it is: it only checks the marks.
 - Tests: `DoctreeDBUpgradeTest`, `MoveVolumeTest`, `DbPicksTest` (doctree.jserv) move with it.
 
