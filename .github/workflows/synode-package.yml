@@ -7,7 +7,7 @@
 #    The deploy config is a copy of tasks.ci.json with this OS's jre_name (and on Windows, jre_release).
 # 2. Installs the Python packages tasks.py imports, from the sources, in install-py-local's order.
 #    tasks.py can't install them itself: it imports and checks them before any task runs.
-# 3. npm: semantic-doc/src and album-web; then the @anclient/* sources are copied over the copies
+# 3. npm: semantic-doc/src, semantic-doc/update-portal and album-web; then the @anclient/* sources are copied over the copies
 #    npm installed (diff-anclient.py "s a"), as install-maven-local's validate() checks them
 #    (diff-anclient.py --check).
 # 4. invoke install-maven-local --ci-test: the jars from the sources, not signed; first ojdbc14.jar
@@ -147,9 +147,11 @@ jobs:
           pip list 2>/dev/null | grep -Ei '^(anson|semantics|jre-mirror|anclient)\.?' | tee $RUNNER_TEMP/py-versions.txt
 
       # ---- 3. npm ----
-      - name: npm (semantic-doc, album-web)
+      - name: npm (semantic-doc, update-portal, album-web)
         run: |
           (cd $SRC/semantic-doc/src && npm ci --no-audit --no-fund && npm run pack)
+          # built by tasks.py build() (npm run build), packed as web-dist/update by package()
+          (cd $SRC/semantic-doc/update-portal && npm ci --no-audit --no-fund)
           # album's build tools (babel, ...) are example.js's; album installs semantic-doc from the
           # tarball just packed (package.json: file:../../../../semantic-doc/src/dist-pack/semantic-doc-<v>.tgz)
           (cd $SRC/Anclient/examples/example.js && npm install --no-audit --no-fund)

@@ -29,6 +29,7 @@
     "docsync.jserv"       : "{github}/semantic-jserv/docsync.jserv",
     "doctree.jserv"       : "{github}/semantic-doc/doctree.jserv",
     "semantic-doc.ts"     : "{github}/semantic-doc/src",
+    "update-portal"       : "{github}/semantic-doc/update-portal",
     "synode.py"           : "{github}/semantic-jserv/synode.py",
     "anclient.jserv"      : "{github}/Anclient/java/eclipse-workspace/anclient.jserv",
     "anclient.py3"        : "{github}/Anclient/py3",
