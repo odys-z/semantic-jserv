@@ -16,8 +16,8 @@ inputs:
     description: CMake build folder
     default: ${{ github.workspace }}/github-tests-build
   vcpkg-commit:
-    description: The vcpkg the desktop is built with
-    default: 7e43e0768a
+    description: vcpkg commit, with EnTT 4.0 or newer (required by anson.cmake)
+    default: ad8951dbd6
   vcpkg-packages:
     description: vcpkg packages (triplet x64-linux)
     default: openssl boost-url entt nlohmann-json ixwebsocket[core,openssl] cpr

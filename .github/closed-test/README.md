@@ -101,7 +101,7 @@ or SurrealismUI. Its targets:
 - `doclient_tests`: `../tests/test_01_wsclient_ipcagent.cpp`, used by the closed test.
 
 `.github/actions/build-github-tests` builds it with CMake 3.30+, Ninja and g++-14 (C++20
-`std::chrono::parse` needs GCC 14 or newer), vcpkg at commit `7e43e0768a`, triplet `x64-linux`.
+`std::chrono::parse` needs GCC 14 or newer), vcpkg at commit `ad8951dbd6`, triplet `x64-linux`.
 
 The IPC agent jar and the settings come from the `desktop-*.zip` of the same release as the synode
 package; the settings are pointed at the hub (`synode_jserv`, `synode_id` `ci-0.8-hub`, device
@@ -111,7 +111,7 @@ the hub's and prv1's volumes, then the workflow checks `h_photos` of hub, prv1 a
 ## The vcpkg cache
 
 vcpkg's compiled packages are cached under a fixed key: runner image, vcpkg commit and a hash of
-the package list (`vcpkg-ubuntu24-x64-linux-7e43e0768a-<hash>`). GitHub evicts a cache entry that
+the package list (`vcpkg-ubuntu24-x64-linux-ad8951dbd6-<hash>`). GitHub evicts a cache entry that
 no run has restored for 7 days. version-revival-7days restores it every 6 days.
 
 ## Windows
