@@ -3,7 +3,7 @@ package io.odysz.semantic.jserv;
 import io.odysz.anson.Anson;
 
 /**
- * @since 0.2.2
+ * @since 1.6.3
  */
 public class StaticResource extends Anson {
 	public String path;

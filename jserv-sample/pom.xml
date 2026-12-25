@@ -131,6 +131,8 @@
 				</execution>
 			</executions>
 			<configuration>
+				<!-- The thin jar is published, so its pom must keep the dependencies. -->
+				<createDependencyReducedPom>false</createDependencyReducedPom>
 				<filters>
 					<filter>
 						<artifact>*:*</artifact>
@@ -159,6 +161,7 @@
 			</configuration>
 		</plugin>
 
+		<!-- Required by Central -->
 		<plugin>
 	      <groupId>org.apache.maven.plugins</groupId>
 	      <artifactId>maven-source-plugin</artifactId>
@@ -188,7 +191,7 @@
 	      	<additionalJOption>-Xdoclint:none</additionalJOption>
 	      </configuration>
 	  </plugin>
-
+			
 	  <plugin>
 		<groupId>org.apache.maven.plugins</groupId>
 		<artifactId>maven-gpg-plugin</artifactId>

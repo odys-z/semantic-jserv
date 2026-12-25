@@ -2,8 +2,8 @@
 # The Windows twin of synodes-linux-closed-test.yml, with the Java (Android) client pushing.
 #
 # 1. Called by synode-lifespan.yml: the package its run built from the latest sources
-#    (synode-package-windows). Run by hand: the newest synode-*-x64_windows*.zip in the release
-#    release_tag (a fixed tag, portfolio-0.8 by default; the file name may change).
+#    (synode-package-windows). Run by hand: the same, built first by this workflow
+#    (synode-package.yml); or, with a release_tag, the synode-*-x64_windows*.zip in that release.
 # 2. Extracts it for 3 nodes: hub, prv1, prv2.
 # 3. Starts the registry central of CENTRAL_RELEASE (.github/actions/start-central; private
 #    release, read with the secret REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN).
@@ -43,9 +43,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release whose newest synode package is tested (the file name may change)'
-        required: true
-        default: 'portfolio-0.8'
+        description: 'Release whose synode package is tested, e.g. portfolio-0.8 (empty: build the package from the latest sources)'
+        required: false
+        default: ''
       central_repo:
         description: 'Repository of the central release'
         required: false
@@ -63,7 +63,17 @@ permissions:
   contents: read
 
 jobs:
+  # started by hand without a release_tag: the package is built from the latest sources first
+  package:
+    if: inputs.package-artifact == '' && inputs.release_tag == ''
+    uses: ./.github/workflows/synode-package.yml
+    with:
+      os: windows
+    secrets: inherit
+
   closed-test:
+    needs: package             # skipped if the package is given: this run's artifact, or a release's
+    if: ${{ !cancelled() && (needs.package.result == 'success' || needs.package.result == 'skipped') }}
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -116,7 +126,7 @@ jobs:
           token: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
           central-repo: ${{ inputs.central_repo }}
           central-release: ${{ inputs.central_release }}
-          package-source: ${{ inputs.package-artifact != '' && 'this-run' || 'release' }}
+          package-source: ${{ inputs.release_tag == '' && 'this-run' || 'release' }}
           release-tag: ${{ inputs.release_tag }}
 
       # ---- 6. the Java client pushes a photo to the hub ----

@@ -22,22 +22,22 @@ sets one input of the run form, and an input left out takes its default.
 ```bash
 R=odys-z/semantic-jserv      # for this terminal session; set it again in a new one
 
-# Linux / Windows closed test: the newest synode package, the default central and Anclient branch
+# Linux / Windows closed test: the package built from the latest sources, the default central and Anclient branch
 gh workflow run synodes-linux-closed-test.yml   -R $R --ref portfolio-0.8
 gh workflow run synodes-windows-closed-test.yml -R $R --ref portfolio-0.8
 
 # the same, with every input given (template: change or drop what you don't need)
 gh workflow run synodes-windows-closed-test.yml -R $R --ref portfolio-0.8 \
-    -f release_tag=portfolip-0.8 \
+    -f release_tag=portfolio-0.8 \
     -f central_repo=Acadynamo/Resources-release \
     -f central_release=alpha-central-0.1.8 \
     -f anclient_ref=master
 
 # Linux / Windows upgrade test: install release_tag, then upgrade to upgrade_tag (empty: the newest package)
 gh workflow run synodes-linux-upgrade-test.yml   -R $R --ref portfolio-0.8 \
-    -f release_tag=portfolip-0.8 -f upgrade_tag=
+    -f release_tag=portfolio-0.8 -f upgrade_tag=
 gh workflow run synodes-windows-upgrade-test.yml -R $R --ref portfolio-0.8 \
-    -f release_tag=portfolip-0.8 -f upgrade_tag=
+    -f release_tag=portfolio-0.8 -f upgrade_tag=
 
 # revival test, by hand (it also runs every 6 days, from the default branch)
 gh workflow run version-revival-7days.yml -R $R --ref portfolio-0.8
@@ -58,10 +58,10 @@ Inputs and their defaults (the run form shows the same):
 
 | Workflow | Inputs (default) |
 |---|---|
-| `synodes-linux-closed-test.yml` | `release_tag` (newest), `central_repo` (`Acadynamo/Resources-release`), `central_release` (`alpha-central-0.1.8`), `anclient_ref` (`master`) |
+| `synodes-linux-closed-test.yml` | `release_tag` (empty: built from the latest sources), `central_repo` (`Acadynamo/Resources-release`), `central_release` (`alpha-central-0.1.8`), `anclient_ref` (`master`) |
 | `synodes-windows-closed-test.yml` | the same as Linux |
-| `synodes-linux-upgrade-test.yml` | the same, and `upgrade_tag` (newest) |
-| `synodes-windows-upgrade-test.yml` | the same, and `upgrade_tag` (newest) |
+| `synodes-linux-upgrade-test.yml` | the same, but `release_tag` (newest), and `upgrade_tag` (newest) |
+| `synodes-windows-upgrade-test.yml` | the same as Linux |
 | `version-revival-7days.yml` | `anclient_ref` (`master`), `central_release` (`alpha-central-0.1.8`) |
 | `picking-marks.yml` | `antson_ref` (`master`), `semantic_doc_ref` (`main`), `html_service_ref` (`main`) |
 | `exif-parse-test.yml` | `cpan_versions` (`11.85 12.16 12.42 12.70`) |

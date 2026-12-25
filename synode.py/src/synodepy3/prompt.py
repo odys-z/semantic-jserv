@@ -612,12 +612,23 @@ def post_install():
 
 # 7 save & install
 jredownloader = None
+jre_percent = -1
 
 def jreprog_hook(blocknum, blocksize, totalsize):
+    '''
+    Called for every block: prints only when the percentage changes, in a terminal in place,
+    otherwise (piped, a CI log) a line for every 10%.
+    '''
+    global jre_percent
     read = blocknum * blocksize
     if totalsize > 0:
         percent = min(100, read * 100 // totalsize)
-        print(f"\rDownloading JRE... {percent}% ", end="")
+        tty = sys.stdout.isatty()
+        if not tty:
+            percent = percent // 10 * 10
+        if percent != jre_percent:
+            jre_percent = percent
+            print(f"\rDownloading JRE... {percent}% ", end="") if tty else print(f"Downloading JRE... {percent}%")
 
 if caninstall == 1:
     try:

@@ -1,5 +1,6 @@
 # Builds the synode package of one OS from the latest sources: the first stage of synode-lifespan.yml,
-# which calls it for linux and windows. Reusable only (workflow_call).
+# which calls it for linux and windows, and of a synodes-<os>-closed-test.yml started by hand without a
+# release_tag. Reusable only (workflow_call).
 #
 # 1. Checks out the sources side by side in $SRC (the layout of .github/package/tasks.ci.json's
 #    gitprjs, as in ~/github): this repository and every source repository at its default branch's head.
@@ -251,27 +252,6 @@ jobs:
           ls -l $winsrv
 
       # ---- 6. build, package ----
-      # The test package's html-web loads no dynaResource handler: the release default (e.g. doctree.jserv's
-      # io.oz.sdoc.htmlsrv.ResPathsTier) is emptied in this checkout only, WEB-INF of tasks.ci.json's web_inf_dir.
-      # Read and written as its Anson type (semantics.py3's io.odysz.semantic.jserv.WebConfig, installed from
-      # the sources above): its "comments" is not a field, so this copy drops it.
-      - name: No dynaResource handler (test package only)
-        working-directory: github/semantic-jserv/jserv-album
-        run: |
-          python - "$(jq -r .web_inf_dir $DEPLOY)/html-service.json" <<'EOF'
-          import sys
-          from typing import cast
-          from anson.io.odysz.anson import Anson
-          from semanticshare.io.odysz.semantic.jserv import WebConfig, DynaResource
-          p = sys.argv[1]
-          cfg = cast(WebConfig, Anson.from_file(p))
-          if not isinstance(cfg, WebConfig) or cfg.dynaResource is None:
-              sys.exit(f'{p}: not an io.odysz.semantic.jserv.WebConfig with a dynaResource: {type(cfg).__name__}')
-          print(f'{p}: dynaResource.handler {cfg.dynaResource.handler!r} -> ""')
-          cfg.dynaResource.handler = ''
-          cfg.toFile(p)
-          EOF
-
       # invoke build registers tasks.ci.json's org in its central (jserv-album tasks.py register_org(),
       # DEV-OPS): building supposes the central is running, here the closed tests' (127.0.0.1:1991,
       # admin 123456, alpha-central-0.1.8, which already has org closed-test of market alpha)

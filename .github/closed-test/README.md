@@ -21,10 +21,12 @@ central), `build-github-tests` (build the test clients); for the Linux tests `li
 a file, check `h_photos`); for the Windows tests `windows-synodes` (package, nodes, services, central
 report), `java-push` (build the Java client, push a photo, check `h_photos`) and `windows-logs`.
 
-Each run downloads two things from this repo's releases, so nothing heavy is committed here:
+Each run takes two things from the build or from releases, so nothing heavy is committed here:
 
-- the newest `synode-*-x64_linux*.tar.gz` / `synode-*-x64_windows*.zip` in any release (or the
-  release tag typed in the run form), and on Linux the `desktop-*.zip` of the same release;
+- the synode package, `synode-*-x64_linux*.tar.gz` / `synode-*-x64_windows*.zip`: the closed tests build
+  it from the latest sources (`synode-package.yml`), unless a `release_tag` is given; the upgrade tests take
+  the newest one in any release (or in the release typed in the run form). From a release, on Linux also
+  the `desktop-*.zip` of the same release;
 - a release used must hold at most one asset of each kind: synode Windows zip, synode Linux
   tar.gz, desktop zip, apk (`closed_test.py` `RELEASE_KINDS`). With two of a kind, e.g. the
   desktops of 0.8.0 and 0.8.1, the run stops and lists them: delete the old one;

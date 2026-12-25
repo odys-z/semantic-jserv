@@ -15,7 +15,19 @@ services() {
   python $CONFIG/closed_test.py service-names $WORK/$1
 }
 
-# check_services <node> <jserv-port>: the node's units are active, and its jserv listens
+# check_web <node> <web-unit>: the web service answers. systemctl is-active is not enough: just started,
+# a java that will exit with an error is still active (Restart= starts it again and again).
+check_web() {
+  local url
+  url=http://127.0.0.1:$(python $CONFIG/closed_test.py web-port $WORK/$1)/login.html
+  curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "$url" 2> $WORK/logs/$1-web-curl.log || {
+    systemctl status "$2" --no-pager -l | tail -20
+    sudo journalctl -u "$2" --no-pager | tail -40
+    echo "::error::$1: the web service $2 doesn't answer $url"; return 1; }
+  echo "$1: $url OK"
+}
+
+# check_services <node> <jserv-port>: the node's units are active, its jserv listens, its web answers
 check_services() {
   local srv websrv s
   read -r srv websrv <<< "$(services $1)"
@@ -29,6 +41,7 @@ check_services() {
   wait_port $2 120 || {
     sudo journalctl -u "$srv" --no-pager | tail -80
     echo "::error::$1: jserv not listening on $2"; return 1; }
+  check_web $1 "$websrv" || return 1
   echo "$1 is up on $2 ($srv, $websrv)"
 }
 

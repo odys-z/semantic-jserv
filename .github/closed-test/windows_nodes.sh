@@ -20,7 +20,18 @@ services() {
   python $CONFIG/closed_test.py service-names $WORK/$1 | tr -d '\r'
 }
 
-# check_services <node> <jserv-port>: the node's services are installed, and its jserv listens
+# check_web <node> <web-service>: the web service answers, not only installed
+check_web() {
+  local url
+  url=http://127.0.0.1:$(python $CONFIG/closed_test.py web-port $WORK/$1 | tr -d '\r')/login.html
+  curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "$url" 2> $WORK/logs/$1-web-curl.log || {
+    sc.exe query "$2" || true
+    tail -n 40 $WORK/$1/*.log $WORK/$1/logs/*.log 2>/dev/null || true      # Procrun's, java's stderr
+    echo "::error::$1: the web service $2 doesn't answer $url"; return 1; }
+  echo "$1: $url OK"
+}
+
+# check_services <node> <jserv-port>: the node's services are installed, its jserv listens, its web answers
 check_services() {
   local srv websrv s
   read -r srv websrv <<< "$(services $1)"
@@ -32,6 +43,7 @@ check_services() {
     sc.exe start "$srv" || true      # installed but not started?
     wait_port $2 120 || { sc.exe query "$srv"; echo "::error::$1: jserv not listening on $2"; return 1; }
   fi
+  check_web $1 "$websrv" || return 1
   echo "$1 is up on $2 ($srv, $websrv)"
 }
 

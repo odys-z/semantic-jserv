@@ -6,6 +6,7 @@ Used by the synodes-{windows,linux}-{closed,upgrade}-test.yml workflows.
     python closed_test.py central-pswd <node>/WEB-INF/settings.json <pswd>
     python closed_test.py installed    <node> <domain> <synid>
     python closed_test.py service-names <node>
+    python closed_test.py web-port     <node>
     python closed_test.py admin-pswd   <node>
     python closed_test.py before       <central-db> <org> <domain> <others-file>
     python closed_test.py report       <central-db> <org> <domain> <hub-id> <others-file> [--summary <md>]
@@ -23,6 +24,7 @@ repack: a copy of a package whose bin/resource.json is updated with <json> (top-
 e.g. '{"upgrade_from": {"min": "99.0.0"}}', for testing that the upgrade refuses it.
 
 service-names prints the Windows (winsrv.*) or Linux (linusrv.*) service names saved in settings.json.
+web-port prints the port of the node's web service, of WEB-INF/html-service.json.
 h-photos: a docname with '%' is a LIKE pattern; each node needs at least --min rows (default 1).
 
 packed-bats: the package's winsrv/install-*.bat are stamped at build (jserv-album/tasks.py config,
@@ -127,6 +129,11 @@ def service_names(node):
         env = json.load(f).get('envars') or {}
     print(env.get('winsrv.synode') or env.get('linusrv.synode') or '',
           env.get('winsrv.web') or env.get('linusrv.web') or '')
+
+
+def web_port(node):
+    with open(os.path.join(node, 'WEB-INF', 'html-service.json'), encoding='utf-8') as f:
+        print(json.load(f)['port'])
 
 
 def admin_pswd(node):
@@ -516,6 +523,8 @@ def main():
         installed(*a)
     elif cmd == 'service-names':
         service_names(*a)
+    elif cmd == 'web-port':
+        web_port(*a)
     elif cmd == 'admin-pswd':
         admin_pswd(*a)
     elif cmd == 'before':

@@ -54,6 +54,7 @@ KEY = '\x00'          # marks an answer typed without Enter (<key>)
 AFTER = '\x01'        # AFTER regex AFTER answer: typed after the regex matches the output (<after:...>)
 _var = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)\}')
 _secret_name = re.compile(r'(TOKEN|PSWD|PASSWORD|SECRET)', re.I)
+_jre = re.compile(r'\r?Downloading JRE\.\.\. (\d+)% ?')   # synode-cli's progress, printed for every block
 _ansi = re.compile(r'\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[@-Z\\-_])')
 
 
@@ -134,9 +135,20 @@ class Output:
         self.last = time.monotonic()   # time of the last output
         self.count = 0                 # number of outputs so far
         self.recent = ''               # the output since mark(), without ANSI codes, for <after:...>
+        self.jre = -1                  # the JRE progress shown last, in 10%
 
     def mark(self):
         self.recent = ''
+
+    def jre_progress(self, m) -> str:
+        """
+        A line for every 10% only: synode.py3 up to 0.8.6 prints one for every block, over 5000 in a log.
+        """
+        p = int(m.group(1)) // 10
+        if p == self.jre:
+            return ''
+        self.jre = p
+        return f'\nDownloading JRE... {p * 10}%' + ('\n' if p == 10 else '')
 
     def write(self, text: str):
         # counted first: the output arrived, whatever happens to its echo
@@ -145,6 +157,7 @@ class Output:
         self.recent = (self.recent + _ansi.sub('', text))[-200000:]
         if self.strip_ansi:
             text = _ansi.sub('', text)
+        text = _jre.sub(self.jre_progress, text)
         for v in self.secrets:
             text = text.replace(v, '***')
         try:

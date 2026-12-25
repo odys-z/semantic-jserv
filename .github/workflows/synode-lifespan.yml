@@ -4,7 +4,8 @@
 #   package-windows -> closed-windows   (synodes-<os>-closed-test.yml, given this run's package)
 #
 # The two chains are independent: one OS failing doesn't stop the other. A closed test runs only if
-# its package was built. The closed tests run by hand test the newest package of a release instead.
+# its package was built. The closed tests can also be run by hand, one OS
+# at a time, building the package too, or testing a release's (release_tag).
 #
 # Upgrades are not tested here yet (synodes-*-upgrade-test.yml install releases).
 
