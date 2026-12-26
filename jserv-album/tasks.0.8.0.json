@@ -76,10 +76,10 @@
   ],
 
   "github_release": {
-    "//": "inv gh-release, with gh (GitHub CLI). repo blank: not uploaded (packages carry central_pswd & root_key); tag blank: the latest release",
+    "//": "inv gh-release, with gh (GitHub CLI). repo blank: not uploaded (packages carry central_pswd & root_key); tag: required. Other versions of the uploaded packages in the release are deleted",
     "type": "io.oz.invoke.GhRelease",
     "repo": "odys-z/semantic-jserv",
-    "tag" : ""},
+    "tag" : "portfolio-0.8"},
 
   "deploy_scps"   : [{
     "//": "scp -p user@host ...",

@@ -12,15 +12,15 @@ from anson.io.odysz.common import requir_pkg, mvn  # mvn: anson.py3 0.6.9+
 _tasks = {a.replace('_', '-') for a in sys.argv[1:] if not a.startswith('-')}
 
 # Tasks that don't need the build environment, e.g. github-head, gh-release.
-_independent = bool(_tasks & {'github-head', 'gh-release'})
+# Only if nothing else is run with them, e.g. not for "inv make --deploy=... gh-release".
+_independent = bool(_tasks) and _tasks <= {'github-head', 'gh-release'}
 
 # install-py-local is the task that installs / upgrades these packages, so don't require them before it runs.
 if 'install-py-local' not in _tasks:
     requir_pkg("anson.py3", "0.6.15")
-    requir_pkg("semantics.py3", "0.6.28")
+    requir_pkg("semantics.py3", "0.6.30") # dist_assets() is a dict, gh_upload() deletes the old versions
 
 if 'install-py-local' not in _tasks and not _independent:
-    requir_pkg("semantics.py3", "0.6.29")
     requir_pkg("anclient.py3", "0.2.8")
     requir_pkg("build")               # by synode.py
     requir_pkg("pyinstaller")         # by synode.py
@@ -389,14 +389,10 @@ def clean(c: Context):
     if not os.path.exists(taskcfg.package_dir):
         os.makedirs(taskcfg.package_dir, exist_ok=True)
 
-    for item in os.listdir(taskcfg.package_dir):
-        item_path = os.path.join(taskcfg.package_dir, item)
-        if item == taskcfg.zip_name():
-            print('cleaning', item_path)
-            if os.path.isfile(item_path):
-                os.unlink(item_path)
-            elif os.path.isdir(item_path):
-                shutil.rmtree(item_path)
+    for asset in taskcfg.dist_assets():
+        if asset.is_file():
+            print('cleaning', asset)
+            asset.unlink()
 
 
 @task
@@ -488,33 +484,9 @@ def install_py_local(c: Context, venv_build: str = None, deploy: str = 'tasks.cl
                         If None (default), skipping build and directly installing the latest wheel in dist/
     :param deploy: task json, for the source projects' paths (github, gitprjs)
     '''
-    # Debug Note: semantics.py3 (SynodeTask) is one of the packages upgraded here, and the installed
-    # one may have no SynodeTask.github / gitprjs / resolve_gitprjs() yet. Read the 2 fields with json,
-    # not Anson, and resolve "link-json" here, the same as semanticshare.io.oz.invoke.resolve_gitprjs().
-    import json
-
-    def load_gitprjs(jsonpath: str, linking: tuple = ()) -> tuple:
-        jsonpath = os.path.abspath(jsonpath)
-        if jsonpath in linking:
-            Utils.warn('Circular gitprjs[link-json]: {}', ' -> '.join(linking + (jsonpath,)))
-            sys.exit(-1)
-        with open(jsonpath, 'r', encoding='utf-8') as jf:
-            js = json.load(jf)
-        prjs = js.get('gitprjs', {})
-        resolved = {}
-        if 'link-json' in prjs:
-            resolved.update(load_gitprjs(os.path.join(os.path.dirname(jsonpath), prjs['link-json']),
-                                         linking + (jsonpath,))[1])
-        resolved.update({k: v for k, v in prjs.items() if k != 'link-json' and not k.lstrip().startswith('//')})
-        return js.get('github', '../..'), resolved
-
-    github, gitprjs = load_gitprjs(deploy)
-
-    def git(prj: str, *subpaths: str) -> str:
-        if prj not in gitprjs:
-            Utils.warn('Source project "{}" is not configured in {}/gitprjs: {}', prj, deploy, gitprjs)
-            sys.exit(-1)
-        return os.path.join(gitprjs[prj].replace('{github}', github), *subpaths)
+    global taskcfg
+    if taskcfg is None:
+        taskcfg = cast(SynodeTask, Anson.from_file(deploy))
 
     import subprocess
 
@@ -568,10 +540,10 @@ def install_py_local(c: Context, venv_build: str = None, deploy: str = 'tasks.cl
             os.chdir(orig_cwd)
 
     packages = [
-        (Path(git('antson', 'py3')), "anson.py3"),
-        (Path(git('antson', 'semantics.py3')), "semantics.py3"),
-        (Path(git('JRE-Mirror')), "jre-mirror"),
-        (Path(git('anclient.py3')), "anclient.py3"),
+        (Path(taskcfg.git_prj('antson', 'py3')), "anson.py3"),
+        (Path(taskcfg.git_prj('antson', 'semantics.py3')), "semantics.py3"),
+        (Path(taskcfg.git_prj('JRE-Mirror')), "jre-mirror"),
+        (Path(taskcfg.git_prj('anclient.py3')), "anclient.py3"),
     ]
 
     print('----------  Install Local Python Packages  ---------')
@@ -716,17 +688,6 @@ def build(c: Context, deploy: str = 'tasks.json', android: bool = False):
             print('OK:', ret.ok, ret.stderr)
     print('****************************************************************************')
     return False
-
-
-def pth_packagedir(taskconfig: SynodeTask = None) -> Path:
-    if taskconfig is None:
-        taskconfig = taskcfg
-
-    if taskconfig is None:
-        Utils.warn("No task configure can be found")
-        sys.exit(-1)
-
-    return Path(taskconfig.package_dir) / taskconfig.zip_name()
 
 
 @task
@@ -898,8 +859,6 @@ def package(c: Context, deploy: str = 'tasks.json', android: bool = False):
         print('------------ package resources --------------')
         print(resources)
 
-        err = False
-
         # Ensure the output directory for the ZIP exists
         output_dir = os.path.dirname(zip) or "."
         if not os.path.exists(output_dir):
@@ -911,39 +870,39 @@ def package(c: Context, deploy: str = 'tasks.json', android: bool = False):
         gzip2(zip, {**resources, **taskcfg.vol_resource}, excludes)
         shutil.rmtree(os.path.dirname(readme_md), ignore_errors=True)
 
-        zip = Utils.move_anyway(zip, pth_packagedir(taskcfg), log=True)
-
-        print('****************************************************************************************************',
-             f'* Distribution ZIP file is created successfully: {zip}' if not err else 'Errors while making target (creaded zip file)',
-              sep='\n')
-
         # Also build desktop standalone
         print('****************************************************************************************************')
         if os.name == 'nt': # not POSIX 0.8.0
             c.run(f"cd {desktop} && invoke zip-standalone --deploy={Path(deploy).absolute()}")
-            Utils.copy_anyway(taskcfg.get_deskapp_zip(), taskcfg.package_dir, log=True)
         else:
             print("[*** TODO *** 0.8.0]  skip building & packaging desktop-posix")
 
-        if android:
-            Utils.copy_anyway(taskcfg.get_gradleprj_apk(), Path(taskcfg.package_dir) / taskcfg.get_apk_name(), log=True)
-        else:
+        if not android:
             android_ignored(f'{taskcfg.get_apk_name()} into {taskcfg.package_dir}')
 
-        if os.name == 'nt': # Linux: synode.py3 from PyPI
-            Utils.copy_anyway(f'{synode_py}/dist/upgrade.exe', taskcfg.get_upgrader(), log=True)
-        print('****************************************************************************************************')
+        # the final results: SynodeTask.dist_assets() is the only list of them
+        assets = taskcfg.dist_assets()
+        for asset, built in assets.items():
+            if built == Path(zip): # made above, in the working folder
+                Utils.move_anyway(built, asset, log=True)
+            else:
+                Utils.copy_anyway(built, asset, log=True)
+
+        print('****************************************************************************************************',
+              '* Distribution packages are created successfully:', *[f'*   {a}' for a in assets],
+              '****************************************************************************************************',
+              sep='\n')
 
     except Exception as e:
         print(f"Error creating ZIP file: {str(e)}", file=sys.stderr)
         raise
 
 
-def check_dist_assets(cfg: SynodeTask) -> list:
+def check_dist_assets(cfg: SynodeTask) -> dict:
     '''
     The packages to push or upload, SynodeTask.dist_assets(), which package() must have made: stops,
     listing the missing ones, before anything is pushed or uploaded.
-    :return: the packages
+    :return: the packages, dist_assets()
     '''
     assets = cfg.dist_assets()
     missing = [str(a) for a in assets if not a.is_file()]
@@ -1075,34 +1034,42 @@ def github_head(c: Context, deploy: str = 'tasks.closed-test.json'):
 
 
 @task
-def github_release(c: Context, deploy: str = 'tasks.closed-test.json', dry_run: bool = False, no_proxy: bool = True):
+def gh_release(c: Context, deploy: str = 'tasks.closed-test.json', dry_run: bool = False, no_proxy: bool = True):
     '''
     Upload the built packages (SynodeTask.dist_assets()) to the GitHub release configured in the
     task json's github_release (none configured: not uploaded), with gh (GitHub CLI).
     Run after make / package. Independent of the build environment.
 
+    A release holds one version of each package: once a package is uploaded, its other versions there are
+    deleted (SynodeTask.other_versions()). An old version still needed, e.g. by the upgrade tests, must be
+    saved before (Acadynamo/Resources-release). See them with --dry-run.
+
     :: bash
         inv gh-release --deploy=tasks.closed-test.json --dry-run
         inv gh-release --deploy=tasks.closed-test.json
         inv gh-release --deploy=tasks.closed-test.json --no-proxy
+        inv make --deploy=tasks.closed-test.json gh-release     # uses the task config loaded by make
     ..
 
     The proxy is the first configured of "https_proxy" in ~/.tasksrc.json, $HTTPS_PROXY,
     git config https.proxy / http.proxy (SynodeTask.gh_proxy()).
 
     :param c: Context
-    :param deploy: task json
+    :param deploy: task json, ignored if a task run before has loaded one
     :param dry_run: only print the release and what would be uploaded
     :param no_proxy: connect directly, not using any proxy
     '''
-    cfg = cast(SynodeTask, Anson.from_file(deploy))
-    if not cfg.build_android:
-        android_ignored(f'uploading {cfg.get_apk_name()}')
-    check_dist_assets(cfg)
-    if cfg.gh_upload(dry_run=dry_run, no_proxy=no_proxy) != 0:
+    global taskcfg
+    if taskcfg is None:
+        taskcfg = cast(SynodeTask, Anson.from_file(deploy))
+
+    if not taskcfg.build_android:
+        android_ignored(f'uploading {taskcfg.get_apk_name()}')
+    check_dist_assets(taskcfg)
+    if taskcfg.gh_upload(dry_run=dry_run, no_proxy=no_proxy) != 0:
         sys.exit(-1)
     if not dry_run:
-        print_ci_tests(cfg.github_release.repo, cfg.github_release.tag)
+        print_ci_tests(taskcfg.github_release.repo, taskcfg.github_release.tag)
 
 
 def print_ci_tests(repo: str, tag: str):
@@ -1110,7 +1077,7 @@ def print_ci_tests(repo: str, tag: str):
     Print the gh commands to run the CI tests of release packages: the workflows in this repository's
     .github/workflows started by workflow_dispatch, with a release_tag or upgrade_tag input.
     :param repo: where the packages are uploaded, github_release.repo
-    :param tag: github_release.tag; blank: the tests' default, the newest packages in any release
+    :param tag: github_release.tag
     '''
     import re
     import subprocess
