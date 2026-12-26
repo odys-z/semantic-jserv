@@ -208,18 +208,40 @@ jobs:
 
       - name: Windows, the JRE, exiftool and the desktop placeholder
         if: inputs.os == 'windows'
+        env:
+          GH_TOKEN: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
         run: |
+          # the sites are down or busy at times (503, timeout): try again, and name the url that failed
+          fetch() { curl -fsSL --connect-timeout 20 --retry 4 --retry-delay 5 --retry-all-errors "$@" \
+                    || { echo "::warning::download failed: ${*: -1}" >&2; return 1; }; }
+          get_zip() {  # file, urls...: the first url with a real zip, not a site's html page
+            local f=$1 u; shift
+            for u in "$@"; do fetch -o "$f" "$u" && python -m zipfile -t "$f" > /dev/null && return 0; done
+            echo "::error::$(basename "$f"): no zip at $*"; return 1
+          }
+
           jre=$SRC/semantic-jserv/jserv-album/$(jq -r .jre_release $DEPLOY)
           mkdir -p "$(dirname $jre)"
-          curl -fsSL -o "$jre" \
+          get_zip "$jre" \
             "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/$(basename $jre)"
-          # tasks.py package(): bin/exiftool.zip <- the newest ./task-res-exiftool-<ver>_64.zip. SourceForge
-          # keeps only the recent versions, so the test takes the current one (https://exiftool.org/ver.txt)
-          exif=$(curl -fsSL https://exiftool.org/ver.txt | tr -d '[:space:]')
-          [[ $exif =~ ^[0-9]+\.[0-9]+$ ]] || { echo "::error::exiftool.org/ver.txt: not a version: '$exif'"; exit 1; }
-          curl -fsSL -o $SRC/semantic-jserv/jserv-album/task-res-exiftool-${exif}_64.zip \
-            "https://sourceforge.net/projects/exiftool/files/exiftool-${exif}_64.zip/download"
-          echo "exiftool $exif" >> $GITHUB_STEP_SUMMARY
+          # tasks.py package(): bin/exiftool.zip <- the newest ./task-res-exiftool-<ver>_64.zip, the one the
+          # released packages have, from Acadynamo/Resources-release. If not there, the current one of the
+          # public sites (SourceForge keeps only the recent versions)
+          album=$SRC/semantic-jserv/jserv-album
+          if gh release download depending-jars -R Acadynamo/Resources-release -p 'task-res-exiftool-*_64.zip' -D $album --clobber; then
+            from='Resources-release depending-jars'
+          else
+            echo "::warning::no task-res-exiftool-<ver>_64.zip in Acadynamo/Resources-release depending-jars: trying the public sites"
+            exif=$( { fetch https://exiftool.org/ver.txt || true; } | tr -d '[:space:]')
+            [[ $exif =~ ^[0-9]+\.[0-9]+$ ]] || exif=$(git ls-remote --tags https://github.com/exiftool/exiftool \
+              | sed -n 's#.*refs/tags/\([0-9]*\.[0-9]*\)$#\1#p' | sort -V | tail -1)
+            [[ $exif =~ ^[0-9]+\.[0-9]+$ ]] || { echo "::error::exiftool: no version found: '$exif'"; exit 1; }
+            get_zip $album/task-res-exiftool-${exif}_64.zip \
+              "https://exiftool.org/exiftool-${exif}_64.zip" \
+              "https://sourceforge.net/projects/exiftool/files/exiftool-${exif}_64.zip/download"
+            from='public site'
+          fi
+          echo "exiftool: $(cd $album && ls task-res-exiftool-*_64.zip) ($from)" >> $GITHUB_STEP_SUMMARY
           # the desktop is not built: shallow-pack skips the build when the exe exists, and still writes
           # the settings and the shortcut scripts; Anclient's tasks.py checks anson.cmake / anclient.cmake
           # at import, from qt-build/CMakeCache.txt: FetchContent's own override of the sources
@@ -236,6 +258,7 @@ jobs:
       - name: Windows, Procrun
         if: inputs.os == 'windows'
         env:
+          GH_TOKEN: ${{ secrets.REGIST_CENTRAL_0_1_8_SNAPSHOT_TOKEN }}
           PROCRUN: '1.2.4'
           # of the legacy package's exes (Resources-release ci-test-legacy-0.8.0, synode 0.8.0)
           SHA_SRV: 00de4bfa7923662b2dde23b77fa0881c27948c8b85899ed2a1e94a3ff2cad865
@@ -243,9 +266,13 @@ jobs:
         run: |
           winsrv=$SRC/semantic-jserv/synode.py/winsrv
           d=$(cygpath -m "$RUNNER_TEMP")/procrun && mkdir -p $d     # D:/a/_temp: no '\' for find
-          curl -fsSL -o $d/procrun.zip \
-            "https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-${PROCRUN}-bin-windows.zip"
-          7z x -y -bd $d/procrun.zip -o$d > /dev/null
+          zip=commons-daemon-${PROCRUN}-bin-windows.zip
+          gh release download depending-jars -R Acadynamo/Resources-release -p $zip -D $d --clobber || {
+            echo "::warning::no $zip in Acadynamo/Resources-release depending-jars: trying archive.apache.org"
+            curl -fsSL --connect-timeout 20 --retry 4 --retry-delay 5 --retry-all-errors -o $d/$zip \
+              "https://archive.apache.org/dist/commons/daemon/binaries/windows/$zip"
+          }
+          7z x -y -bd $d/$zip -o$d > /dev/null
           srv=$(find $d -path '*amd64/prunsrv.exe' | head -1); mgr=$(find $d -maxdepth 2 -name prunmgr.exe | head -1)
           [ -f "$srv" ] && [ -f "$mgr" ] || { find $d | head -30; echo "::error::no amd64/prunsrv.exe, prunmgr.exe in Commons Daemon $PROCRUN"; exit 1; }
           cp "$srv" $winsrv/portfolio-ia64.exe && cp "$mgr" $winsrv/portfolio-mgr.exe
