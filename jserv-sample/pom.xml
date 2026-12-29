@@ -9,7 +9,6 @@
     <relativePath/>
   </parent>
 
-  <groupId>io.github.odys-z</groupId>
   <artifactId>jserv-sample</artifactId>
   <version>1.5.10</version>
   <name>jserv template project</name>

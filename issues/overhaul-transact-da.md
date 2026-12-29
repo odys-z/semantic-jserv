@@ -51,7 +51,11 @@ A uri is resolved to a real path, then used by java.io / nio, in each layer by i
 - semantic.DA: `ShExtFilev2.onDelete()`
 - docsync.jserv: `SynssionPeer.resolveRef206Stream()`, `ExpSynodetier.ref2physical()`: the file moved by
   themselves, the uri then updated with `nonsemantext()`, as #5
-- doctree.jserv: `DocResHelper`, `HtmlBuilder`, `StoryPages`
+- semantic.jserv: `DocUtils.createSynfile()` (1.6.5), the file moved to the new record's path, as
+  `ExpDoctier.endBlock()` did before
+- doctree.jserv: `DocResHelper`, `HtmlBuilder`, `StoryPages`. Since 0.1.9 the html packages and the stories'
+  pages are album records (`DocUtils.createSynfile()`, ef2.0); only the working files (doctree.temp,
+  doctree.build, the package before it's recorded) and the packages before 0.8.5 (htmlUri) are still paths
 
 Resolving a uri is the work of semantic.transact: `ExtFilePaths.decodeUriPath(dburi)`, to be `vfs.resolve(uri)`.
 Both `ShExtFilev2.resolvUri()` of semantic.DA are deprecated since 1.5.35, and only call it. Still to be changed:

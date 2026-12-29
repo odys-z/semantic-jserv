@@ -10,7 +10,7 @@
   </parent>
 
   <artifactId>docsync.jserv</artifactId>
-  <version>0.3.7</version>
+  <version>0.3.8</version>
   <packaging>jar</packaging>
 
   <name>docsync.jserv</name>
@@ -54,6 +54,13 @@
 	  <artifactId>semantic.DA</artifactId>
 	  <version>[1.5.33,2.0.0-SNAPSHOT)</version>
    	</dependency>
+
+	<dependency>
+	    <groupId>io.github.odys-z</groupId>
+	    <artifactId>semantic.jserv</artifactId>
+	    <!-- DocUtils.createSynfile() -->
+	    <version>[1.6.5,)</version>
+	</dependency>
 
 	<dependency>
 	    <groupId>io.github.odys-z</groupId>

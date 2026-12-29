@@ -3,6 +3,10 @@ package io.odysz.semantic.tier.docs;
 import static io.odysz.common.LangExt.ifnull;
 import static io.odysz.common.LangExt.isNull;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.util.Date;
 
@@ -127,6 +131,54 @@ public class DocUtils {
 		return res.resulve(meta.tbl, meta.pk, -1);
 	}
 	
+	/**
+	 * Create a doc record with a local file, which is then moved to the record's path, e.g. an uploaded
+	 * file at the end of its block chain, or a file a tier has made for the user.
+	 * 
+	 * <p>With a syn-builder, e.g. io.oz.syn.DBSynTransBuilder, the syn-change semantics is triggered as
+	 * a client's push, and the record is synchronized: the file is a synchronizable doc.</p>
+	 * 
+	 * @param b a syn-builder, for the record to be synchronized
+	 * @param conn
+	 * @param doc the record, with fullpath (client path), folder, device etc., see
+	 * {@link #createFileBy64(DATranscxt, String, ExpSyncDoc, IUser, ExpDocTableMeta, Update...)}
+	 * @param file the file, moved to the record's path, i. e. no longer here
+	 * @param usr
+	 * @param meta e.g. h_photos'
+	 * @return doc id
+	 * @throws IOException the file can't be moved
+	 * @since 1.6.5
+	 */
+	public static String createSynfile(DATranscxt b, String conn, ExpSyncDoc doc, String file,
+			IUser usr, ExpDocTableMeta meta) throws TransException, SQLException, IOException {
+		String pid = createFileBy64(b, conn, doc, usr, meta);
+
+		// The target folder always exists, since the semantics handler, by calling ExtFileInsertv2.sql(), has touched it.
+		String target = resolvExtpath_byeid(b, conn, pid, usr, meta);
+		Files.move(Paths.get(file), Paths.get(target), StandardCopyOption.REPLACE_EXISTING);
+		return pid;
+	}
+
+	/**
+	 * Delete a doc record, created by
+	 * {@link #createSynfile(DATranscxt, String, ExpSyncDoc, String, IUser, ExpDocTableMeta)},
+	 * by its synuid, which is the same on every synode, wherever, and from whichever device, it was created.
+	 * 
+	 * <p>With a syn-builder, the syn-change semantics is triggered, and the record is deleted on all synodes.</p>
+	 * 
+	 * @param b a syn-builder, for the deletion to be synchronized
+	 * @param synuid the record's {@link ExpDocTableMeta#io_oz_synuid}
+	 * @return the deletion's result
+	 * @since 1.6.5
+	 */
+	public static SemanticObject delSynfile(DATranscxt b, String conn, String synuid,
+			IUser usr, ExpDocTableMeta meta) throws TransException, SQLException {
+		return (SemanticObject) b
+				.delete(meta.tbl, usr)
+				.whereEq(meta.io_oz_synuid, synuid)
+				.d(b.instancontxt(conn, usr));
+	}
+
 	/**
 	 * Resolved root path for file saving.
 	 * This method will visit database, and should be called only by the caller of

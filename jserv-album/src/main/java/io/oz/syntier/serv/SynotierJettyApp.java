@@ -396,11 +396,13 @@ public class SynotierJettyApp implements Daemon {
 				// an earlier version's doctree.db is upgraded with the package's picking list, <install>/bin/doctree-picks.json
 				.conn(Rstree.connect(webinf, settings.volume, synid,
 						Paths.get(webinf).toAbsolutePath().normalize().getParent().resolve("bin").resolve(doctreepicks).toString(),
-						// the html files are recorded in the volume, as h_photos.uri (ef2.0)
+						// the volume's variable, of the db's uris: packages before 0.8.5 (htmlUri), converted when upgraded
 						"$" + settings.vol_name),
 					synid)
 				// the album, h_photos: the docx files to import, and the stories' media, by their records
 				.importer(new DocRef().docm(new PhotoMeta(cfg.synconn)), DocxWalker::blocks)
+				// the html packages and the stories' pages are recorded in the album as the users' docs, synchronized
+				.domx(synapp.syngleton.domanager(cfg.domain))
 				// docs are published at the html-service of this machine (loopback: its port is localhost only)
 				.publisher(new ResPublisher(f("http://127.0.0.1:%s", settings.webport), SynDocollPort.respaths));
 

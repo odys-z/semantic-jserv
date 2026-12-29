@@ -80,7 +80,7 @@
 	<dependency>
 	    <groupId>io.github.odys-z</groupId>
 	    <artifactId>docsync.jserv</artifactId>
-	    <version>[0.3.7,)</version>
+	    <version>[0.3.8,)</version>
 	</dependency>
 
 	<dependency>
@@ -94,7 +94,7 @@
 		<!-- semantic-doc's doc-tree tier, github semantic-doc/doctree.jserv, not published yet -->
 	    <groupId>io.github.odys-z</groupId>
 	    <artifactId>doctree.jserv</artifactId>
-	    <version>[0.1.8,)</version>
+	    <version>[0.1.9,)</version>
 	</dependency>
 
 	<dependency>
