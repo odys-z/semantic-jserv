@@ -18,8 +18,9 @@
 #    FetchContent to checkouts of anson.cmake and anclient.cmake, which Anclient's tasks.py checks;
 #    and Commons Daemon's Procrun in synode.py/winsrv (not committed).
 # 6. The test central started (start-central), as invoke build registers the org in its central;
-#    invoke build, invoke package (version 0.8.5 of tasks.ci.json). Before anything is built, the
-#    versions tasks.ci.json pins must be their sources' (.github/package/source-versions.json).
+#    invoke build, invoke package (the version of tasks.ci.json). Before anything is built, the
+#    versions tasks.ci.json pins must be the release's (jserv-album/tasks.0.8.0.json, sync_versions.py)
+#    and their sources' (.github/package/source-versions.json).
 # 7. Checks the package: bin/resource.json, the jars and the synode.py3 wheel agree on the versions.
 # 8. Uploads the make result, build-<version>/ (package, apk; on Windows also the desktop zip and
 #    upgrade.exe), and on Linux the closed test's desktop push files, as the artifact
@@ -129,6 +130,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+
+      # tasks.ci.json's versions against the release's deploy config: fix by .github/package/sync_versions.py
+      - name: Check the versions of the release
+        run: python $SRC/semantic-jserv/.github/package/sync_versions.py --check
 
       # versions pinned in tasks.ci.json against their sources (.github/package/source-versions.json)
       - name: Check the pinned versions
