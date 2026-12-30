@@ -43,8 +43,9 @@ public class DynaResource extends Anson {
 
 	/**
 	 * Allow show path's directory content, of the folders in a published doc. The docs are
-	 * always listed at {@link #danyroot}, e. g. /pub/, a page written for each request
-	 * ({@link ResIndex}, since 0.2.2).
+	 * listed by update-portal's page, /update/ in the web root, asking the port io.oz.sdoc.htmlsrv.UpdatesTier
+	 * (doctree.jserv 0.1.8, html-service's HtmlPort.updates); since then {@link #danyroot}, e. g. /pub/, has
+	 * no index page (before, ResIndex's, written for each request since html-web 0.2.2).
 	 * 
 	 * JSON-PICKING-0.8.2 WEB-INF/html-service.json#dynaResource.allowDir
 	 */

@@ -793,7 +793,7 @@ def package(c: Context, deploy: str = 'tasks.json', android: bool = False):
         "res": f"{synode_py}/src/synodepy3/res/*",
 
         pkg_web_dist: f'{taskcfg.git_prj("album-web")}/{pkg_web_dist}/*',
-        f'{pkg_web_dist}/update': f'{update_list}/*', # ISSUE 0.8.4: This 'update' is a const string in semantic-doc/doctree.jserv
+        f'{pkg_web_dist}/update': f'{update_list}/*', # 'update': doctree.jserv's io.oz.sdoc.htmlsrv.ResPathsTier.updateFolder, where html-service writes index.json (dist/index.json: the empty list packed)
 
         # the doc template made by semantic-doc/src/make-template.py, in its folder named by its id
         f'{sdoc_template_root}/{sdoc_template_id()}': f'{sdoc_template_src}/*',
