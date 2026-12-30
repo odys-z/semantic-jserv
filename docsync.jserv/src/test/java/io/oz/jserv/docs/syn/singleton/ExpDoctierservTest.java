@@ -107,7 +107,6 @@ public class ExpDoctierservTest {
 	 * by running {@link DoclientierTest#testSynclientUp()}.
 	 * @throws Exception
 	 */
-	@SuppressWarnings("deprecation")
 	@Test
 	void runDoctiers() throws Exception {
 		if (System.getProperty("wait-clients") == null) {
