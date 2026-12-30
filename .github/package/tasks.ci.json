@@ -1,7 +1,7 @@
 { "type": "io.oz.invoke.SynodeTask",
   "//": "The deploy config of synode-package.yml: builds the Linux package from the latest sources, for the closed tests only (test central, test passwords). Paths are relative to jserv-album, where the tasks run; the sources are checked out side by side in {github}. Not for a release.",
   "version"      : "0.8.5",
-  "ver_synodepy3": "0.8.6",
+  "ver_synodepy3": "0.8.7",
   "apk_ver"      : "0.7.6",
   "build_android": true,
   "//build_android": "synode-package.yml checks the apk is built",

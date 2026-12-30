@@ -20,6 +20,7 @@ from invoke import task
 from semanticshare.io.oz.jserv.docs.syn.singleton import sys_db, syn_db, doctree_db
 
 from .__version__ import jar_ver, synodepy3_ver
+from semanticshare.io.oz.syn.pkgresource import PkgResources, ver_cmp
 
 from .installer_api import load_resources, running_resources, read_package_res, \
     resource_json, InstallerCli, dictionary_json, settings_json, web_inf, album_web_dist, web_host_json, \
@@ -81,10 +82,58 @@ def synode_id(cli: InstallerCli) -> str:
         return ''
 
 
+importable_ver: str = '0.8.5'
+'''
+The last Portfolio version the upgrader moves between (git tag portfolio-0.8.5). Since synode.py3 0.8.7, an
+installation of it is not upgraded but imported into a new installation of 0.8.6 or later, and an older one
+must be upgraded to it first, with the archived 0.8.5 upgrader.
+'''
+
+import_into_ver: str = '0.8.6'
+'''
+The only Portfolio version whose installer imports a 0.8.5 synode; later versions are upgraded from it, so they
+carry no 0.8.5 code.
+'''
+
+
+def closed_version_error(installed: Optional[PkgResources]) -> Optional[str]:
+    """
+    Whether this upgrader (synode.py3 0.8.7 and later) refuses the installation, by its version.
+    :param installed: the installation's bin/resource.json, None if it has none (an early 0.8.x package);
+                      not running_resources(), which is this tool's own version
+    :return: None if it can be upgraded (0.8.6 and later), else the warning, with what to do instead
+    """
+    ver = None if installed is None else installed.jar_ver()
+    if ver and ver_cmp(ver, importable_ver) > 0:
+        return None
+
+    if ver and ver_cmp(ver, importable_ver) == 0:
+        return (f'Portfolio {ver} cannot be upgraded to a later version.\n'
+                f'  Install Portfolio {import_into_ver}, then import this synode (its volume and settings) into it,\n'
+                f'  with its importer; stop this synode\'s services before importing.\n'
+                f'  Then upgrade the {import_into_ver} installation to the latest version with this tool.')
+
+    get = ('Windows: the upgrade.exe released with Portfolio 0.8.5 (synode.py3 0.8.6), run in the installation folder:\n'
+           '      upgrade.exe <the 0.8.5 package>.zip') \
+        if os.name == 'nt' else \
+          ('Linux: synode.py3 0.8.6, the 0.8.5 upgrader:\n'
+           '      pip install synode.py3==0.8.6\n'
+           '      synode-upgrade-srv <the 0.8.5 package>.tar.gz')
+    which = ver or f'(no {resource_json.replace(os.sep, "/")}: an early 0.8.x)'
+    return (f'Portfolio {which} '
+            f'cannot be upgraded or imported by this tool (synode.py3 {synodepy3_ver}).\n'
+            f'  Upgrade it to Portfolio {importable_ver} first, with the archived 0.8.5 upgrader:\n'
+            f'    {get}\n'
+            f'  Then install Portfolio {import_into_ver}, import this synode into it, and upgrade that to the latest version.')
+
+
 def update_srv(pkg_path: str, sandbox: bool = False):
     """
     Update a running Synode install in-place, in the installation folder (cwd):
-      0. check WEB-INF/settings.json is an installed synode's: absolute volume, installkey cleared,
+      0. since synode.py3 0.8.7, refuse Portfolio 0.8.5 and older, by the installed bin/resource.json's
+         jar_ver, with a warning: 0.8.5 is imported into a new installation of 0.8.6 instead, which is then
+         upgraded; an older one is upgraded to 0.8.5 first with the archived 0.8.5 upgrader (closed_version_error());
+      1. check WEB-INF/settings.json is an installed synode's: absolute volume, installkey cleared,
          rootkey set and no sandbox (installed_settings_error()), not e.g. a package template unpacked
          over it, nor a debugging copy;
          check the new package accepts this upgrade tool: its bin/resource.json upgrader {min}
@@ -93,18 +142,18 @@ def update_srv(pkg_path: str, sandbox: bool = False):
          anything is stopped or changed, so a refused upgrade changes nothing;
          Windows: wait until the desktop app (desktop/album_gui.exe) is closed, asking the user
          (installer_api.desktop_running())
-      1. stop the 2 services saved in settings.json (Windows services, or Linux systemd units,
+      2. stop the 2 services saved in settings.json (Windows services, or Linux systemd units,
          which stay installed); nothing is upgraded if they can't be stopped
-      2. back up vol/dictionary.json, vol/*.db (incl. doctree.db), WEB-INF/settings.json, WEB-INF/html-service.json,
+      3. back up vol/dictionary.json, vol/*.db (incl. doctree.db), WEB-INF/settings.json, WEB-INF/html-service.json,
          web-dist/private/host.json and, if the desktop is packaged, desktop/settings/app-settings.json
          (the installer's values, InstallerCli.update_clients()) into a dated backup-YYYYMMDD/ folder,
          preserving each file's exact relative sub-path
          (vol = WEB-INF/settings.json's "volume")
          Also kept there, as a reference only (not restored): bin/resource.json, the installed
          package's manifest (or, for packages before it, installer_api.running_resources()).
-      3. unpack pkg_path over the current working directory
+      4. unpack pkg_path over the current working directory
          (Windows: *.zip; Linux: *.tar.gz, by tar -xf)
-      4. copy the backed-up files back, over the package's ones (so the new package doesn't clobber
+      5. copy the backed-up files back, over the package's ones (so the new package doesn't clobber
          local data/config), and verify each copy; except the configuration files the new package's
          bin/resource.json picks (config_picks, semanticshare ConfigPicks), e.g. WEB-INF/html-service.json:
          the package's file, with the installed values of the fields it lists, so new fields, their
@@ -113,19 +162,19 @@ def update_srv(pkg_path: str, sandbox: bool = False):
          ISSUE upgrade-config-picks (issues/upgrade-config-picks.md)
          Then settings.json's sdocSphinx is this environment's sphinx-build, and html-service's status and
          404 pages are built with it (ISSUE sdoc-sphinx-venv, sdoc.build_pages()).
-      5. point the services to the new package's files, by comparing its bin/resource.json with the
+      6. point the services to the new package's files, by comparing its bin/resource.json with the
          installed one, and restart them:
          Linux: replace the jar each unit file actually starts, if not the new one, whatever the
          installed manifest says (linunits.apply_unit_resources());
          Windows: if the versions changed, reinstall the services with the new names and jars, saved
          in settings.envars (winsrv.apply_winsrv_resources())
-      6. Linux: nothing; the upgrade tool is synode.py3 from PyPI, installed by the user before
+      7. Linux: nothing; the upgrade tool is synode.py3 from PyPI, installed by the user before
          upgrading (pip install -U synode.py3), which can be the same version as the package's
          synodepy3. The package's bin/synode_py3-*.whl is not installed. Windows: the upgrade tool
          is the upgrader released with the package (synode-upgrade-<synodepy3>-*.exe), downloaded
          into the installation folder by the user; the package's upgrade.exe is unpacked as
          upgrade.pkg, beside an installed upgrade.exe, and moved by setup-*.
-      7. if the desktop is packaged, bind it to this synode: the installer's values are written into its
+      8. if the desktop is packaged, bind it to this synode: the installer's values are written into its
          settings, as installing does (InstallerCli.update_clients()), whatever config_picks kept, as the
          desktop is installed in the fixed layout, one desktop per synode, <install>/desktop (e.g. a synode
          installed before the desktop was packaged gets the package's app-settings.json, a template with
@@ -150,10 +199,16 @@ def update_srv(pkg_path: str, sandbox: bool = False):
         print(f'Error: update package not found: {pkg_path}')
         return
 
+    # 0. since synode.py3 0.8.7: Portfolio 0.8.5 and older are not upgraded (0.8.5 is imported into 0.8.6 instead)
+    why = closed_version_error(load_resources())
+    if why:
+        print(f'Warning: {why}\nUpgrade aborted, nothing is changed.', file=sys.stderr)
+        return
+
     cli = InstallerCli()
     cli.load_settings()
 
-    # 0. is WEB-INF/settings.json an installed synode's? The installer saves the volume as an absolute
+    # 1. is WEB-INF/settings.json an installed synode's? The installer saves the volume as an absolute
     #    path, and the synode's first start clears installkey and sets rootkey (AppSettings.save_rt()).
     #    A relative volume is resolved by the synode against WEB-INF but by Volume() against cwd, so the
     #    backup would miss the synode's files; and an installkey would make the synode set up the dbs
@@ -165,7 +220,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
               f'Upgrade aborted, nothing is changed.', file=sys.stderr)
         return
 
-    # 0. does the new package accept the installed version?
+    # 2. does the new package accept the installed version?
     # PkgResources is an Anson, a dict subclass with no items: always falsy, so test None, never truthiness
     installed = load_resources()
     if installed is None:
@@ -196,7 +251,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
             return
         print(f'Upgrading {installed.jar_ver()} -> {pkg_res.jar_ver()}')
 
-    # 0. the desktop app must be closed: Windows can't replace a running desktop/album_gui.exe, and the
+    # 3. the desktop app must be closed: Windows can't replace a running desktop/album_gui.exe, and the
     #    unpack would stop half way, leaving a mix of the old and new packages
     while desktop_running():
         print(f'The desktop app is running: {desktop_exe()}\n'
@@ -210,7 +265,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
 
     backup_dir = f'backup-{datetime.now().strftime("%Y%m%d")}'
 
-    # 1. stop services (a sandbox has none: stopped by the user, in the IDE)
+    # 4. stop services (a sandbox has none: stopped by the user, in the IDE)
     sudo, units = None, None
     if sandbox:
         print('Sandbox: no services to stop. Make sure the sandbox is not running.')
@@ -306,7 +361,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
             restored = False
             print(f'Error: {orig} is not the same as its backup {backed}', file=sys.stderr)
 
-    # 4. (continued) the values the installer computes, e.g. html-service's port, of settings.json;
+    # 5. (continued) the values the installer computes, e.g. html-service's port, of settings.json;
     #    the Sphinx of this environment, and html-service's status and 404 pages (ISSUE sdoc-sphinx-venv)
     if f'{web_inf}/{html_service_json}' in picked:
         try:
@@ -336,7 +391,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
               f'Backup kept at: {os.path.abspath(backup_dir)}')
         return
 
-    # 5. point the services to the new package's files, restart them
+    # 6. point the services to the new package's files, restart them
     new_res = load_resources() if unpacked else None
     if unpacked and new_res is None:
         print(f'Warning: the package has no {resource_json}, the services are kept as they were.', file=sys.stderr)
@@ -356,7 +411,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
         for u, st in restart_sysunits(cast(Sudo, sudo), units, ask=False).items():
             print(f'{u}: {st}')
 
-    # 6. the desktop, bound to this synode (the fixed layout, one desktop per synode, <install>/desktop),
+    # 7. the desktop, bound to this synode (the fixed layout, one desktop per synode, <install>/desktop),
     #    so that its volume button is enabled. To be removed with the binding.
     if unpacked and desktop_exe() is not None:
         try:
@@ -366,7 +421,7 @@ def update_srv(pkg_path: str, sandbox: bool = False):
                   f'Its synode_id and synode_vol must be this synode\'s: {desktop_dir}/settings/app-settings.json.',
                   file=sys.stderr)
 
-    # 7. (continued) the synode's shortcuts, with the new package's script (an installation before them gets them)
+    # 8. (continued) the synode's shortcuts, with the new package's script (an installation before them gets them)
     if unpacked and desktop_exe() is not None:
         try:
             print(create_desktop_shortcut(synode_id(cli)))
